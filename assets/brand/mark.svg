@@ -5,19 +5,12 @@
       <stop offset="55%" stop-color="#0F766E"/>
       <stop offset="100%" stop-color="#064E3B"/>
     </linearGradient>
-    <linearGradient id="apRibbon" x1="12" y1="64" x2="116" y2="114" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#ECFDF5"/>
-    </linearGradient>
   </defs>
-  <!-- Rounded Emerald Badge -->
+  <!-- Unified Emerald Rounded Tile -->
   <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#apTileGrad)"/>
   <rect x="6.5" y="6.5" width="115" height="115" rx="25.5" stroke="#A7F3D0" stroke-opacity="0.38" stroke-width="2"/>
 
-  <!-- Bold "Paper" -->
-  <text x="64" y="51" text-anchor="middle" fill="#FFFFFF" font-family="Segoe UI, Arial, sans-serif" font-size="35" font-weight="800" letter-spacing="-0.6">Paper</text>
-
-  <!-- High-Contrast White Pill + Bold "Accept" -->
-  <rect x="10" y="64" width="108" height="48" rx="15" fill="url(#apRibbon)"/>
-  <text x="64" y="98" text-anchor="middle" fill="#065F46" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="800" letter-spacing="-0.6">Accept</text>
+  <!-- Centered Bold White Two-Line "Paper" / "Accept" -->
+  <text x="64" y="55" text-anchor="middle" fill="#FFFFFF" font-family="Segoe UI, Arial, sans-serif" font-size="35" font-weight="800" letter-spacing="-0.6">Paper</text>
+  <text x="64" y="96" text-anchor="middle" fill="#FFFFFF" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="800" letter-spacing="-0.6">Accept</text>
 </svg>

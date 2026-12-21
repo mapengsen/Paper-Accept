@@ -1,7 +1,7 @@
 /**
  * Brand PNG icon generator for Accept paper.
- * Renders crisp anti-aliased icons (16, 32, 48, 128) featuring the clean emerald
- * badge with bold two-line "Paper" / "Accept" typography (no extra checkmark).
+ * Renders crisp anti-aliased icons (16, 32, 48, 128) featuring a unified emerald
+ * rounded tile with bold white two-line "Paper" / "Accept" typography.
  */
 
 import fs from 'node:fs';
@@ -40,9 +40,9 @@ function Render-PaperAcceptIcon([int]$targetSize, [string]$outFile) {
 
   $isTiny = ($targetSize -le 32)
 
-  # 1) Emerald-to-deep-teal rounded badge
+  # 1) Unified emerald-to-deep-teal rounded tile
   $pad = if ($isTiny) { 8 } else { 14 }
-  $radius = if ($isTiny) { 90 } else { 110 }
+  $radius = if ($isTiny) { 90 } else { 112 }
   $bgPath = New-RoundedRectPath $pad $pad ($S - 2 * $pad) ($S - 2 * $pad) $radius
   $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
     (New-Object System.Drawing.PointF(16, 12)),
@@ -57,37 +57,28 @@ function Render-PaperAcceptIcon([int]$targetSize, [string]$outFile) {
   $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(100, 167, 243, 208), 8)
   $g.DrawPath($rimPen, $rimPath)
 
-  # 2) Line 1: Bold crisp white "Paper" centered in top half
+  # 2) Two-line bold white "Paper" / "Accept" directly on the unified emerald background
   $sf = New-Object System.Drawing.StringFormat
   $sf.Alignment = [System.Drawing.StringAlignment]::Center
   $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
 
-  $paperFontSize = if ($isTiny) { 142 } else { 140 }
+  $paperFontSize = if ($isTiny) { 148 } else { 144 }
+  $acceptFontSize = if ($isTiny) { 136 } else { 132 }
   $paperFont = New-Object System.Drawing.Font("Segoe UI", $paperFontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-  $shadowBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(70, 4, 47, 46))
+  $acceptFont = New-Object System.Drawing.Font("Segoe UI", $acceptFontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+  $shadowBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(80, 4, 47, 46))
   $whiteBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-  $paperY = 34
-  $paperH = 204
-  $g.DrawString("Paper", $paperFont, $shadowBrush, (New-Object System.Drawing.RectangleF(0, ($paperY + 6), $S, $paperH)), $sf)
-  $g.DrawString("Paper", $paperFont, $whiteBrush, (New-Object System.Drawing.RectangleF(0, $paperY, $S, $paperH)), $sf)
+  $line1RectShadow = New-Object System.Drawing.RectangleF(0, 62, $S, 196)
+  $line1Rect = New-Object System.Drawing.RectangleF(0, 54, $S, 196)
+  $line2RectShadow = New-Object System.Drawing.RectangleF(0, 258, $S, 196)
+  $line2Rect = New-Object System.Drawing.RectangleF(0, 250, $S, 196)
 
-  # 3) Line 2: High-contrast crisp white pill + bold dark-emerald "Accept"
-  $pillX = if ($isTiny) { 22 } else { 32 }
-  $pillY = 250
-  $pillW = $S - 2 * $pillX
-  $pillH = if ($isTiny) { 218 } else { 206 }
-  $pillR = 56
+  $g.DrawString("Paper", $paperFont, $shadowBrush, $line1RectShadow, $sf)
+  $g.DrawString("Paper", $paperFont, $whiteBrush, $line1Rect, $sf)
 
-  $pillPath = New-RoundedRectPath $pillX $pillY $pillW $pillH $pillR
-  $pillBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(252, 255, 255, 255))
-  $g.FillPath($pillBrush, $pillPath)
-
-  $acceptFontSize = if ($isTiny) { 122 } else { 120 }
-  $acceptFont = New-Object System.Drawing.Font("Segoe UI", $acceptFontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-  $textBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 6, 95, 70))
-  $acceptRect = New-Object System.Drawing.RectangleF($pillX, ($pillY - 6), $pillW, ($pillH + 6))
-  $g.DrawString("Accept", $acceptFont, $textBrush, $acceptRect, $sf)
+  $g.DrawString("Accept", $acceptFont, $shadowBrush, $line2RectShadow, $sf)
+  $g.DrawString("Accept", $acceptFont, $whiteBrush, $line2Rect, $sf)
 
   # Downsample cleanly to targetSize
   $outBmp = New-Object System.Drawing.Bitmap($targetSize, $targetSize, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -99,8 +90,8 @@ function Render-PaperAcceptIcon([int]$targetSize, [string]$outFile) {
 
   $outBmp.Save($outFile, [System.Drawing.Imaging.ImageFormat]::Png)
 
-  $sf.Dispose(); $textBrush.Dispose(); $acceptFont.Dispose(); $paperFont.Dispose()
-  $shadowBrush.Dispose(); $whiteBrush.Dispose(); $pillBrush.Dispose(); $pillPath.Dispose()
+  $sf.Dispose(); $acceptFont.Dispose(); $paperFont.Dispose()
+  $shadowBrush.Dispose(); $whiteBrush.Dispose()
   $rimPen.Dispose(); $rimPath.Dispose(); $bgBrush.Dispose(); $bgPath.Dispose()
   $og.Dispose(); $outBmp.Dispose(); $g.Dispose(); $bmp.Dispose()
 }
