@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="apBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="apPage" x1="30" y1="22" x2="96" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#ECFDF5"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#apBg)"/>
+  <path d="M34 26C34 22.6863 36.6863 20 40 20H72L94 42V100C94 103.314 91.3137 106 88 106H40C36.6863 106 34 103.314 34 100V26Z" fill="url(#apPage)"/>
+  <path d="M72 20V38C72 40.2091 73.7909 42 76 42H94L72 20Z" fill="#A7F3D0"/>
+  <rect x="44" y="42" width="22" height="5" rx="2.5" fill="#94A3B8"/>
+  <rect x="44" y="53" width="38" height="5" rx="2.5" fill="#CBD5E1"/>
+  <circle cx="78" cy="84" r="22" fill="#0F766E" stroke="#FFFFFF" stroke-width="4"/>
+  <path d="M68 84.5L75 91.5L89 76.5" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

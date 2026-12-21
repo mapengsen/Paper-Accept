@@ -1,0 +1,130 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_appName__",
+  "short_name": "Accept paper",
+  "version": "1.0.0",
+  "homepage_url": "https://github.com/mapengsen/Accept-paper",
+  "description": "__MSG_appDescription__",
+  "default_locale": "en",
+  "minimum_chrome_version": "121",
+  "icons": {
+    "16": "assets/brand/icon-16.png",
+    "32": "assets/brand/icon-32.png",
+    "48": "assets/brand/icon-48.png",
+    "128": "assets/brand/icon-128.png"
+  },
+  "action": {
+    "default_title": "__MSG_toolbarTitle__",
+    "default_popup": "pages/quickpanel.html",
+    "default_icon": {
+      "16": "assets/brand/icon-16.png",
+      "32": "assets/brand/icon-32.png"
+    }
+  },
+  "options_ui": {
+    "page": "pages/workspace.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "src/runtime/service-hub.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "notifications",
+    "offscreen",
+    "cookies",
+    "scripting",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://*.manuscriptcentral.com/*",
+    "https://ieee.submission.researchexchange.com/*",
+    "https://ieee-rex.scienceconnect.io/*",
+    "https://www.ieee.org/*",
+    "https://services10.ieee.org/*",
+    "https://*.papercept.net/*",
+    "https://*.paperplaza.net/*",
+    "https://ifac-sms.org/*",
+    "https://cms.amss.ac.cn/*",
+    "https://track.authorhub.elsevier.com/*",
+    "https://*.editorialmanager.com/*",
+    "https://susy.mdpi.com/*",
+    "https://auth.mdpi.com/*",
+    "https://authors.wiley.com/*",
+    "https://wiley.scienceconnect.io/*",
+    "https://*.peerx-press.org/*",
+    "https://authors.aps.org/*",
+    "https://*.msubmit.net/*",
+    "https://*.springernature.com/*",
+    "https://*.nature.com/*",
+    "https://*.siam.org/*",
+    "https://*.iop.org/*",
+    "https://*.iopscience.iop.org/*",
+    "https://orcid.org/*",
+    "https://api.openalex.org/*",
+    "https://api.crossref.org/*",
+    "https://api.openai.com/*",
+    "https://api.deepseek.com/*",
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.siliconflow.cn/*",
+    "https://dashscope.aliyuncs.com/*",
+    "https://api.moonshot.cn/*",
+    "https://openrouter.ai/*",
+    "https://open.bigmodel.cn/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.manuscriptcentral.com/*",
+        "https://ieee.submission.researchexchange.com/*",
+        "https://www.ieee.org/profile/*",
+        "https://services10.ieee.org/*",
+        "https://ifac-sms.org/*",
+        "https://*.papercept.net/*",
+        "https://*.paperplaza.net/*",
+        "https://cms.amss.ac.cn/*",
+        "https://wiley.scienceconnect.io/*",
+        "https://*.peerx-press.org/*",
+        "https://idp-personal-authenticator.springernature.com/*",
+        "https://idp.springernature.com/*",
+        "https://auth.mdpi.com/*"
+      ],
+      "js": [
+        "src/injected/auth-assistant.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.manuscriptcentral.com/*",
+        "https://ieee.submission.researchexchange.com/*",
+        "https://track.authorhub.elsevier.com/*",
+        "https://*.editorialmanager.com/*",
+        "https://susy.mdpi.com/*",
+        "https://authors.wiley.com/*",
+        "https://*.springernature.com/*",
+        "https://*.peerx-press.org/*",
+        "https://*.papercept.net/*",
+        "https://*.paperplaza.net/*",
+        "https://*.msubmit.net/*",
+        "https://*.siam.org/*",
+        "https://cms.amss.ac.cn/*"
+      ],
+      "js": [
+        "src/injected/page-inspector.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

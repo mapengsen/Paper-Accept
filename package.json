@@ -1,0 +1,22 @@
+{
+  "name": "accept-paper",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Accept paper — Multi-platform manuscript status tracker, AI-powered journal/conference recommender, and direct author-guidelines finder for Chrome and Edge.",
+  "author": "Pengsen Ma <ma_pengsen@163.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mapengsen/Accept-paper.git"
+  },
+  "homepage": "https://github.com/mapengsen/Accept-paper",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "icons": "node scripts/generate-brand-icons.mjs",
+    "pack": "node scripts/pack-extension.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accept paper</title>
+  <link rel="stylesheet" href="../src/views/theme.css">
+</head>
+<body class="popup-body">
+  <header class="popup-header">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <img src="../assets/brand/icon-32.png" width="24" height="24" alt="Accept paper" style="border-radius:6px;">
+      <strong style="font-family:var(--font-serif);font-size:15px;">Accept paper</strong>
+    </div>
+    <div class="actions-row">
+      <button type="button" class="btn btn-sm" id="qp-refresh">↻</button>
+      <button type="button" class="btn btn-sm btn-primary" id="qp-open-workspace">Workspace</button>
+    </div>
+  </header>
+
+  <main class="popup-content">
+    <section class="popup-scan-box" id="qp-scan-box"></section>
+
+    <section style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button type="button" class="btn btn-ai-soft btn-sm" id="qp-goto-advisor">✨ AI 选刊推荐</button>
+      <button type="button" class="btn btn-soft btn-sm" id="qp-goto-guidelines">📖 投稿要求直达</button>
+    </section>
+
+    <section id="qp-paper-list"></section>
+  </main>
+
+  <footer class="popup-footer">
+    <span id="qp-sync-time"></span>
+    <a href="#" id="qp-open-portals">Portals</a>
+  </footer>
+
+  <script type="module" src="../src/views/quickpanel.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Accept paper — Workspace</title>
+  <link rel="stylesheet" href="../src/views/theme.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-header">
+        <img src="../assets/brand/icon-48.png" alt="Accept paper">
+        <div>
+          <div class="brand-name">Accept paper</div>
+          <div class="brand-tag" id="ws-brand-tag">Manuscript &amp; AI Advisor</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="ws-nav">
+        <button type="button" class="nav-item active" data-tab="dashboard">
+          <span>📄</span>
+          <span data-i18n="navDashboard">稿件追踪</span>
+          <span class="nav-badge" id="ws-badge-changes" style="display:none;">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="advisor">
+          <span>✨</span>
+          <span data-i18n="navAdvisor">AI 选刊推荐</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="guidelines">
+          <span>📖</span>
+          <span data-i18n="navGuidelines">投稿指南库</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="portals">
+          <span>🔗</span>
+          <span data-i18n="navPortals">平台与账号</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="settings">
+          <span>⚙️</span>
+          <span data-i18n="navSettings">设置与 API</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="ws-active-llm-pill">LLM: —</div>
+        <div id="ws-last-sync-label">—</div>
+        <a href="https://github.com/mapengsen/Accept-paper" target="_blank" rel="noopener noreferrer">GitHub · Accept paper</a>
+      </div>
+    </aside>
+
+    <main class="main-stage" id="ws-stage"></main>
+  </div>
+
+  <script type="module" src="../src/views/workspace.js"></script>
+</body>
+</html>

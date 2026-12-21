@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.zip
+*.crx
+.DS_Store
+Thumbs.db
+manuscript-tracker-main/
+.env
+*.local.json
