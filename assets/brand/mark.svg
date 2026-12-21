@@ -2,24 +2,23 @@
   <defs>
     <linearGradient id="apTileGrad" x1="8" y1="6" x2="120" y2="122" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#10B981"/>
-      <stop offset="52%" stop-color="#0F766E"/>
+      <stop offset="55%" stop-color="#0F766E"/>
       <stop offset="100%" stop-color="#064E3B"/>
     </linearGradient>
-    <linearGradient id="apRibbon" x1="16" y1="68" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+    <linearGradient id="apRibbon" x1="12" y1="68" x2="116" y2="114" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF"/>
       <stop offset="100%" stop-color="#ECFDF5"/>
     </linearGradient>
   </defs>
   <!-- Rounded Emerald Badge -->
   <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#apTileGrad)"/>
-  <rect x="6.5" y="6.5" width="115" height="115" rx="25.5" stroke="#A7F3D0" stroke-opacity="0.35" stroke-width="2"/>
+  <rect x="6.5" y="6.5" width="115" height="115" rx="25.5" stroke="#A7F3D0" stroke-opacity="0.38" stroke-width="2"/>
 
-  <!-- Top Academic Check Seal -->
-  <circle cx="64" cy="40" r="22" fill="#FFFFFF" fill-opacity="0.16"/>
-  <circle cx="64" cy="40" r="17" fill="#FFFFFF" fill-opacity="0.96"/>
-  <path d="M55.5 40.5L61.5 46.5L73.5 33.5" stroke="#0F766E" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Top Check Accent + Bold "Paper" -->
+  <path d="M56 19.5L61.5 25L72.5 14" stroke="#A7F3D0" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="64" y="56" text-anchor="middle" fill="#FFFFFF" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="800" letter-spacing="-0.6">Paper</text>
 
-  <!-- High-Contrast Accept Wordmark Pill -->
-  <rect x="12" y="71" width="104" height="39" rx="13" fill="url(#apRibbon)"/>
-  <text x="64" y="99" text-anchor="middle" fill="#065F46" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="800" letter-spacing="-0.6">Accept</text>
+  <!-- High-Contrast White Pill + Bold "Accept" -->
+  <rect x="11" y="69" width="106" height="43" rx="14" fill="url(#apRibbon)"/>
+  <text x="64" y="99" text-anchor="middle" fill="#065F46" font-family="Segoe UI, Arial, sans-serif" font-size="29" font-weight="800" letter-spacing="-0.6">Accept</text>
 </svg>
