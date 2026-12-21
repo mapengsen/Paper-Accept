@@ -429,6 +429,7 @@ export class PaperRepository {
       credentialRejected: Boolean(account.credentialRejected),
       lastError: account.lastError || null,
       lastCheckedAt: account.lastCheckedAt || null,
+      lastSyncedCount: Number.isFinite(account.lastSyncedCount) ? account.lastSyncedCount : null,
       createdAt: account.createdAt || Date.now(),
       updatedAt: Date.now(),
     };

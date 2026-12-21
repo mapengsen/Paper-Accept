@@ -74,11 +74,11 @@ export const PORTAL_CATALOG = Object.freeze([
     name: 'Springer Nature (SNAPP)',
     category: 'account',
     authMode: 'session',
-    defaultLoginUrl: 'https://submission.springernature.com/',
-    examples: 'Nature series, BMC, Scientific Reports',
+    defaultLoginUrl: 'https://researcher.nature.com/your-submissions',
+    examples: 'Nature series, BMC, Scientific Reports, Springer journals',
     hostPatterns: [/\.springernature\.com$/i, /\.nature\.com$/i],
     needsSiteUrl: false,
-    siteUrlPlaceholder: 'https://submission.springernature.com/',
+    siteUrlPlaceholder: 'https://researcher.nature.com/your-submissions',
   },
   {
     id: 'mdpi',
@@ -194,6 +194,27 @@ export function detectPortalFromUrl(urlStr) {
 
 export function getPortalMeta(portalId) {
   return PORTAL_CATALOG.find((p) => p.id === portalId) || null;
+}
+
+/**
+ * Returns the live browser URLs to hydrate when an SPA or session portal
+ * requires real browser JS execution / SSO cookies to read submissions.
+ */
+export function getLiveSyncUrlsForAccount(account) {
+  const meta = getPortalMeta(account.portalId);
+  const site = String(account.siteUrl || '').trim();
+
+  if (account.portalId === 'springer_snapp') {
+    if (!site || /^https?:\/\/submission\.springernature\.com\/?$/i.test(site)) {
+      return [
+        'https://researcher.nature.com/your-submissions',
+        'https://submission.springernature.com/',
+      ];
+    }
+    return [site, 'https://researcher.nature.com/your-submissions'];
+  }
+
+  return [site || meta?.defaultLoginUrl].filter(Boolean);
 }
 
 export async function runAccountConnector(account, options = {}) {

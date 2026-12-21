@@ -2,7 +2,7 @@
  * Accept paper — Tab 4: Submission Portals, Accounts, Direct Trackers, and Custom Watches.
  */
 
-import { PORTAL_CATALOG, getPortalMeta } from '../connectors/registry.js';
+import { PORTAL_CATALOG, getLiveSyncUrlsForAccount, getPortalMeta } from '../connectors/registry.js';
 import { formatRelativeTime } from '../core/locale-engine.js';
 import { escapeHtml, sendHubMessage, showToast } from './ui-kit.js';
 
@@ -155,6 +155,10 @@ export function renderPortalsTab(stage, ctx) {
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${accounts.map((a) => {
             const meta = getPortalMeta(a.portalId);
+            const openUrl = getLiveSyncUrlsForAccount(a)[0] || a.siteUrl || meta?.defaultLoginUrl || '';
+            const countBadge = Number.isFinite(a.lastSyncedCount)
+              ? `<span class="chip ${a.lastSyncedCount > 0 ? 'chip-verified' : ''}">${isZh ? `已获取 ${a.lastSyncedCount} 篇` : `${a.lastSyncedCount} paper(s)`}</span>`
+              : '';
             return `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);">
                 <div style="min-width:0;">
@@ -163,16 +167,17 @@ export function renderPortalsTab(stage, ctx) {
                     <span class="chip">${escapeHtml(meta?.name || a.portalId)}</span>
                     ${a.username ? `<span class="chip">${escapeHtml(a.username)}</span>` : ''}
                     <span class="chip">${a.hasSecret ? (isZh ? '🔐 已加密存储凭据' : '🔐 Encrypted credentials') : (isZh ? '🍪 会话模式' : '🍪 Session mode')}</span>
+                    ${countBadge}
                   </div>
-                  ${a.siteUrl ? `<div class="mono" style="color:var(--text-muted);margin-top:3px;">${escapeHtml(a.siteUrl)}</div>` : ''}
+                  ${openUrl ? `<div class="mono" style="color:var(--text-muted);margin-top:3px;">${escapeHtml(openUrl)}</div>` : ''}
                   <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">
                     ${isZh ? '上次同步' : 'Last checked'}: ${escapeHtml(formatRelativeTime(a.lastCheckedAt, lang))}
-                    ${a.credentialRejected ? `<span style="color:var(--danger);margin-left:8px;">⛔ ${escapeHtml(t('credentialRejectedTip'))}</span>` : ''}
-                    ${!a.credentialRejected && a.lastError ? `<span style="color:var(--warn);margin-left:8px;">⚠ ${escapeHtml(a.lastError)}</span>` : ''}
+                    ${a.credentialRejected ? `<div style="color:var(--danger);margin-top:3px;">⛔ ${escapeHtml(t('credentialRejectedTip'))}</div>` : ''}
+                    ${!a.credentialRejected && a.lastError ? `<div style="color:var(--warn);margin-top:3px;">⚠ ${escapeHtml(a.lastError)}</div>` : ''}
                   </div>
                 </div>
-                <div class="actions-row">
-                  ${a.siteUrl ? `<a class="btn btn-sm" href="${escapeHtml(a.siteUrl)}" target="_blank" rel="noopener noreferrer">↗</a>` : ''}
+                <div class="actions-row" style="flex-shrink:0;">
+                  ${openUrl ? `<a class="btn btn-sm" href="${escapeHtml(openUrl)}" target="_blank" rel="noopener noreferrer">${isZh ? '打开官网' : 'Open'} ↗</a>` : ''}
                   <button type="button" class="btn btn-sm btn-soft" data-sync-acct="${escapeHtml(a.id)}">↻ ${escapeHtml(t('syncNow'))}</button>
                   <button type="button" class="btn btn-sm btn-danger" data-del-acct="${escapeHtml(a.id)}">${escapeHtml(t('deleteBtn'))}</button>
                 </div>
@@ -312,9 +317,23 @@ export function renderPortalsTab(stage, ctx) {
   stage.querySelectorAll('[data-sync-acct]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       btn.disabled = true;
-      const resp = await sendHubMessage({ type: 'AP_SYNC_ACCOUNT', accountId: btn.dataset.syncAcct });
-      showToast(resp?.ok ? (isZh ? `同步完成（${resp.count} 篇）` : `Synced ${resp.count} paper(s)`) : (resp?.error || 'Error'), resp?.ok ? 'info' : 'error');
-      await ctx.reload();
+      btn.textContent = isZh ? '同步中...' : 'Syncing...';
+      try {
+        const resp = await sendHubMessage({ type: 'AP_SYNC_ACCOUNT', accountId: btn.dataset.syncAcct });
+        if (resp?.ok) {
+          if (resp.count > 0) {
+            showToast(isZh ? `同步成功：已获取 ${resp.count} 篇稿件！` : `Synced ${resp.count} manuscript(s)!`);
+          } else {
+            showToast(resp.notice || (isZh ? '未识别到稿件，请先点击「打开官网」确认已登录。' : 'No manuscripts found; verify you are signed in on the portal.'), 'error');
+          }
+        } else {
+          showToast(resp?.error || 'Sync failed', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        await ctx.reload();
+      }
     });
   });
 

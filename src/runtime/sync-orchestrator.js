@@ -8,12 +8,26 @@ import { defaultCipherBox } from '../core/cipher-box.js';
 import { createTranslator } from '../core/locale-engine.js';
 import { ERROR_CODES, PortalTransportError } from '../core/safe-fetch.js';
 import {
+  getLiveSyncUrlsForAccount,
   getPortalMeta,
   runAccountConnector,
   runDirectTrackerConnector,
   syncCustomWebWatch,
 } from '../connectors/registry.js';
 import { isUserActiveOnPortal, renewPortalSessionInWindow } from './session-runner.js';
+import { inspectPortalInLiveTab } from './live-tab-reader.js';
+
+const SPA_LIVE_TAB_PORTALS = new Set([
+  'springer_snapp',
+  'wiley',
+  'ieee_rex',
+  'mdpi',
+  'editorial_manager',
+  'aip',
+  'siam',
+  'agu',
+  'scholarone',
+]);
 
 let syncInProgress = false;
 
@@ -84,13 +98,63 @@ export async function syncSingleAccount(account, options = {}) {
   }
 
   try {
-    let records = await runAccountConnector(account, { fetchImpl: options.fetchImpl });
+    let records = [];
+    let fetchError = null;
+    try {
+      records = await runAccountConnector(account, { fetchImpl: options.fetchImpl });
+    } catch (err) {
+      fetchError = err;
+    }
+
+    // For modern JS-rendered SPA portals (Springer Nature SNAPP, Wiley, IEEE ReX, etc.)
+    // or when fetch() fails/returns 0 on a session portal, hydrate via real browser tab!
+    const shouldTryLiveTab = SPA_LIVE_TAB_PORTALS.has(account.portalId)
+      && typeof chrome !== 'undefined'
+      && chrome.windows?.create
+      && (records.length === 0 || (fetchError instanceof PortalTransportError && [ERROR_CODES.NETWORK_ERROR, ERROR_CODES.AUTH_EXPIRED].includes(fetchError.code)))
+      && !(fetchError instanceof PortalTransportError && fetchError.code === ERROR_CODES.PARSE_ERROR);
+
+    if (shouldTryLiveTab) {
+      const liveUrls = getLiveSyncUrlsForAccount(account);
+      await repo.appendSyncLog('info', account.portalId, `Hydrating live tab for ${account.label}: ${liveUrls[0]}`);
+      const live = await inspectPortalInLiveTab({
+        portalId: account.portalId,
+        urls: liveUrls,
+      });
+      if (live.manuscripts.length > 0) {
+        records = live.manuscripts;
+        fetchError = null;
+      } else if (live.explicitEmpty) {
+        records = [];
+        fetchError = null;
+      } else if (fetchError) {
+        throw fetchError;
+      }
+    } else if (fetchError) {
+      throw fetchError;
+    }
+
     const merged = await repo.mergeObservedManuscripts(account.portalId, records);
-    await repo.upsertPortalAccount({ ...account, lastCheckedAt: Date.now(), lastError: null, credentialRejected: false });
+    const zeroNotice = records.length === 0
+      ? '已连接但未在当前页面识别到稿件：请确认已在浏览器登录该账号，并可在投稿列表页点工具栏图标一键捕获。'
+      : null;
+
+    await repo.upsertPortalAccount({
+      ...account,
+      lastCheckedAt: Date.now(),
+      lastSyncedCount: records.length,
+      lastError: zeroNotice,
+      credentialRejected: false,
+    });
     await notifyStatusEvents(merged.changeEvents, prefs);
     await refreshExtensionBadge(repo);
     await repo.appendSyncLog('info', account.portalId, `Synced ${records.length} manuscript(s) from ${account.label}.`);
-    return { ok: true, count: records.length, changes: merged.changeEvents.length };
+    return {
+      ok: true,
+      count: records.length,
+      changes: merged.changeEvents.length,
+      notice: zeroNotice,
+    };
   } catch (err) {
     // Attempt automatic minimized-window login if session expired and we hold encrypted credentials
     if (err instanceof PortalTransportError && err.code === ERROR_CODES.AUTH_EXPIRED && account.hasSecret) {
@@ -109,7 +173,13 @@ export async function syncSingleAccount(account, options = {}) {
           // Retry read-only fetch once signed in
           const records = await runAccountConnector(account, { fetchImpl: options.fetchImpl });
           const merged = await repo.mergeObservedManuscripts(account.portalId, records);
-          await repo.upsertPortalAccount({ ...account, lastCheckedAt: Date.now(), lastError: null, credentialRejected: false });
+          await repo.upsertPortalAccount({
+            ...account,
+            lastCheckedAt: Date.now(),
+            lastSyncedCount: records.length,
+            lastError: null,
+            credentialRejected: false,
+          });
           await notifyStatusEvents(merged.changeEvents, prefs);
           await refreshExtensionBadge(repo);
           return { ok: true, count: records.length, changes: merged.changeEvents.length, reloggedIn: true };
@@ -141,7 +211,31 @@ export async function syncSingleDirectTracker(tracker, options = {}) {
   const repo = options.repo || defaultRepository;
   const prefs = await repo.getPreferences();
   try {
-    const records = await runDirectTrackerConnector(tracker, { fetchImpl: options.fetchImpl });
+    let records = [];
+    let fetchError = null;
+    try {
+      records = await runDirectTrackerConnector(tracker, { fetchImpl: options.fetchImpl });
+    } catch (err) {
+      fetchError = err;
+    }
+
+    // Elsevier Track is a client-rendered SPA; hydrate in a minimized tab if raw fetch could not parse
+    const needsElsevierLive = tracker.kind === 'elsevier'
+      && typeof chrome !== 'undefined'
+      && chrome.windows?.create
+      && (records.length === 0 || (records.length === 1 && /Open Elsevier tracking page/i.test(records[0].rawStatus)));
+
+    if (needsElsevierLive) {
+      const url = `https://track.authorhub.elsevier.com/?uuid=${encodeURIComponent(tracker.token)}`;
+      const live = await inspectPortalInLiveTab({ portalId: 'elsevier', urls: [url] });
+      if (live.manuscripts.length > 0) {
+        records = live.manuscripts;
+        fetchError = null;
+      }
+    }
+
+    if (fetchError && records.length === 0) throw fetchError;
+
     const merged = await repo.mergeObservedManuscripts(tracker.kind, records);
     await repo.upsertDirectTracker({ ...tracker, lastCheckedAt: Date.now(), lastError: null });
     await notifyStatusEvents(merged.changeEvents, prefs);

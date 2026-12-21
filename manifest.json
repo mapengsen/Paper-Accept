@@ -95,6 +95,7 @@
         "https://*.peerx-press.org/*",
         "https://idp-personal-authenticator.springernature.com/*",
         "https://idp.springernature.com/*",
+        "https://identity.springernature.com/*",
         "https://auth.mdpi.com/*"
       ],
       "js": [
@@ -111,6 +112,7 @@
         "https://susy.mdpi.com/*",
         "https://authors.wiley.com/*",
         "https://*.springernature.com/*",
+        "https://*.nature.com/*",
         "https://*.peerx-press.org/*",
         "https://*.papercept.net/*",
         "https://*.paperplaza.net/*",
