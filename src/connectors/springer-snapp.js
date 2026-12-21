@@ -13,6 +13,78 @@ export const SNAPP_DASHBOARD_URLS = Object.freeze([
   'https://submission.springernature.com/',
 ]);
 
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const SNAPP_NOISE_RE = /how\s+was\s+your\s+experience|cartoon\s+face|very\s+unhappy|give\s+feedback/i;
+
+/**
+ * Extracts Springer Nature submission cards from SSR HTML while stripping
+ * feedback widgets and progress-stepper sub-items.
+ */
+export function parseSnappHtmlCards(html, pageUrl = SNAPP_DASHBOARD_URLS[0]) {
+  const cleaned = String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<(?:header|footer|nav|aside)\b[\s\S]*?<\/(?:header|footer|nav|aside)>/gi, '')
+    .replace(/<[^>]+class="[^"]*(?:feedback|survey|visually-hidden|sr-only)[^"]*"[^>]*>[\s\S]*?<\/[a-z0-9]+>/gi, '');
+
+  const records = [];
+  const seen = new Set();
+  const blockRegex = /<(article|li|div)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  let m;
+
+  while ((m = blockRegex.exec(cleaned)) !== null) {
+    const snippet = m[2];
+    if (snippet.length < 40 || snippet.length > 5000) continue;
+    if (SNAPP_NOISE_RE.test(snippet)) continue;
+
+    const linkMatch = snippet.match(/href="(https?:\/\/[^"]*(?:submission-details|submissions)\/([0-9a-f-]{36})[^"]*|\/(?:submission-details|submissions)\/([0-9a-f-]{36})[^"]*)"/i);
+    if (!linkMatch) continue;
+
+    const uuid = (linkMatch[2] || linkMatch[3] || '').toLowerCase();
+    if (!uuid || seen.has(uuid)) continue;
+
+    // Ensure block contains only one unique submission UUID
+    const allUuids = new Set((snippet.match(new RegExp(UUID_PATTERN.source, 'gi')) || []).map((u) => u.toLowerCase()));
+    if (allUuids.size > 1) continue;
+
+    const titleMatch = snippet.match(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/i);
+    const title = titleMatch ? titleMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    if (!title || SNAPP_NOISE_RE.test(title) || /^[-–—]/.test(title)) continue;
+
+    const journalMatch = snippet.match(/(?:Journal|Submitted to)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/i)
+      || snippet.match(/class="[^"]*journal[^"]*"[^>]*>([\s\S]*?)<\/[a-z0-9]+>/i);
+    const journal = journalMatch
+      ? journalMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+      : 'Springer Nature';
+
+    const activeStepMatch = snippet.match(/aria-current="step"[^>]*>([\s\S]*?)<\/li>/i)
+      || snippet.match(/<li[^>]*>([^<]*(?:With editor|Technical check|Peer review|Under review|Revision|Decision|Accepted|Rejected)[^<]*in\s+progress[^<]*)<\/li>/i);
+    const rawStatus = activeStepMatch
+      ? activeStepMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s*[-–—:]\s*in\s+progress\s*$/i, '').replace(/\s+/g, ' ').trim()
+      : 'Submitted';
+
+    const href = linkMatch[1].startsWith('http')
+      ? linkMatch[1]
+      : new URL(linkMatch[1], pageUrl).href;
+
+    seen.add(uuid);
+    records.push(
+      buildObservedRecord({
+        portalId: 'springer_snapp',
+        publisher: 'Springer Nature',
+        manuscriptId: uuid,
+        title,
+        journal,
+        rawStatus,
+        detailUrl: href,
+        portalUrl: SNAPP_DASHBOARD_URLS[0],
+      })
+    );
+  }
+
+  return records;
+}
+
 export function parseSnappSubmissions(payload) {
   const items = Array.isArray(payload)
     ? payload
@@ -91,6 +163,9 @@ export async function syncSnappAccount(account, options = {}) {
         const parsed = parseSnappSubmissions(embedded);
         if (parsed.length) return parsed;
       }
+
+      const cardRows = parseSnappHtmlCards(pageRes.text, pageRes.url || targetUrl);
+      if (cardRows.length) return cardRows;
 
       const tableRows = scanHtmlForManuscripts(pageRes.text, {
         url: pageRes.url || targetUrl,

@@ -4,7 +4,7 @@ import { parseElsevierTrackerPayload } from '../src/connectors/elsevier-hub.js';
 import { parseScholarOneDashboard } from '../src/connectors/scholarone-portal.js';
 import { parseIeeeRexJson } from '../src/connectors/ieee-author-hub.js';
 import { parseMdpiStatusHtml } from '../src/connectors/mdpi-susy.js';
-import { parseSnappSubmissions } from '../src/connectors/springer-snapp.js';
+import { parseSnappHtmlCards, parseSnappSubmissions } from '../src/connectors/springer-snapp.js';
 import { parseApsStatusHtml } from '../src/connectors/physics-portals.js';
 import { scanHtmlForManuscripts } from '../src/connectors/universal-detector.js';
 import { EDITORIAL_STAGES } from '../src/core/schema.js';
@@ -114,5 +114,33 @@ describe('Publisher connectors & universal table detector', () => {
     assert.equal(list.length, 1);
     assert.equal(list[0].manuscriptId, 'JAIR-26-44');
     assert.equal(list[0].stage, EDITORIAL_STAGES.DECISION);
+  });
+
+  it('extracts Springer Nature submission cards cleanly while ignoring feedback widgets and stepper items', () => {
+    const html = `
+      <main>
+        <article class="submission-card">
+          <h3><a href="https://submission.springernature.com/submission-details/c551ec5d-1111-2222-3333-444455556666">Graph Diffusion for Drug Discovery</a></h3>
+          <dl><dt>Journal</dt><dd>Nature Communications</dd></dl>
+          <ol class="progress-steps">
+            <li>Submission received - completed</li>
+            <li>Technical check - completed</li>
+            <li aria-current="step">With editor - in progress</li>
+            <li>Peer review</li>
+          </ol>
+        </article>
+        <div class="feedback-widget">
+          <h2>How was your experience today?</h2>
+          <span class="u-visually-hidden">An image of a cartoon face that is very unhappy.</span>
+        </div>
+      </main>
+    `;
+    const rows = parseSnappHtmlCards(html, 'https://researcher.nature.com/your-submissions');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].title, 'Graph Diffusion for Drug Discovery');
+    assert.equal(rows[0].journal, 'Nature Communications');
+    assert.equal(rows[0].rawStatus, 'With editor');
+    assert.equal(rows[0].stage, EDITORIAL_STAGES.EDITORIAL);
+    assert.equal(rows[0].manuscriptId, 'c551ec5d-1111-2222-3333-444455556666');
   });
 });

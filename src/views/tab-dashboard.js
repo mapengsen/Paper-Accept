@@ -291,6 +291,7 @@ function renderPaperRow(m, t, isZh) {
             <button type="button" class="btn btn-sm btn-ai-soft" data-ai-retarget="${escapeHtml(m.id)}">✨ ${escapeHtml(t('aiRetargetBtn'))}</button>
             <button type="button" class="btn btn-sm" data-edit-paper="${escapeHtml(m.id)}">${escapeHtml(t('editNotesBtn'))}</button>
             ${m.detailUrl ? `<a class="btn btn-sm" href="${escapeHtml(m.detailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('openPortalBtn'))} ↗</a>` : ''}
+            <button type="button" class="btn btn-sm btn-danger" data-delete-paper="${escapeHtml(m.id)}" title="${escapeHtml(t('deleteBtn'))}">🗑</button>
           </div>
         </div>
       </div>
