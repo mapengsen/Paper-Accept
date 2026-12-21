@@ -59,43 +59,6 @@
 
 ---
 
-## 项目结构与开发
-
-本项目采用纯 JavaScript（ES Modules + Manifest V3），无需打包工具，修改代码后在扩展管理页点击刷新即可生效。
-
-```text
-Accept-paper/
-├── manifest.json                 # Manifest V3 扩展清单
-├── _locales/                     # 中英双语清单文案
-├── assets/brand/                 # 原创品牌 SVG 与多尺寸 PNG 图标
-├── pages/
-│   ├── quickpanel.html           # 工具栏弹窗界面
-│   ├── workspace.html            # 完整工作台（5 大功能页签）
-│   └── parser-sandbox.html       # Offscreen DOM 解析宿主
-├── src/
-│   ├── core/                     # 数据模型、状态分类、加密金库、备份编解码、安全请求、多语言
-│   ├── connectors/               # 各出版社投稿系统连接器与通用表格检测器
-│   ├── advisor/                  # 多厂商 LLM 网关、AI 选刊引擎、核验期刊目录、投稿要求解析器
-│   ├── runtime/                  # Service Worker、后台调度、最小化登录窗口协调器
-│   ├── injected/                 # 页面稿件检测器与登录助手脚本
-│   └── views/                    # 设计系统样式与各页签前端控制器
-├── scripts/
-│   ├── generate-brand-icons.mjs  # 纯 Node 品牌 PNG 图标生成脚本
-│   └── pack-extension.mjs        # 一键打包发布 zip
-└── tests/                        # 原生 node:test 单元测试套件（零第三方依赖）
-```
-
-### 运行测试与打包
-需要 Node.js 20+（无需 `npm install`）：
-
-```bash
-npm test       # 运行全部单元测试
-npm run icons  # 重新生成品牌 PNG 图标
-npm run pack   # 生成 dist/accept-paper-v1.0.0.zip 发布包
-```
-
----
-
 ## 许可证
 
 本项目基于 [MIT License](LICENSE) 开源。

@@ -1,19 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="apBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F766E"/>
-      <stop offset="100%" stop-color="#059669"/>
+    <linearGradient id="apTileGrad" x1="8" y1="6" x2="120" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="52%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#064E3B"/>
     </linearGradient>
-    <linearGradient id="apPage" x1="30" y1="22" x2="96" y2="104" gradientUnits="userSpaceOnUse">
+    <linearGradient id="apRibbon" x1="16" y1="68" x2="112" y2="112" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF"/>
       <stop offset="100%" stop-color="#ECFDF5"/>
     </linearGradient>
   </defs>
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#apBg)"/>
-  <path d="M34 26C34 22.6863 36.6863 20 40 20H72L94 42V100C94 103.314 91.3137 106 88 106H40C36.6863 106 34 103.314 34 100V26Z" fill="url(#apPage)"/>
-  <path d="M72 20V38C72 40.2091 73.7909 42 76 42H94L72 20Z" fill="#A7F3D0"/>
-  <rect x="44" y="42" width="22" height="5" rx="2.5" fill="#94A3B8"/>
-  <rect x="44" y="53" width="38" height="5" rx="2.5" fill="#CBD5E1"/>
-  <circle cx="78" cy="84" r="22" fill="#0F766E" stroke="#FFFFFF" stroke-width="4"/>
-  <path d="M68 84.5L75 91.5L89 76.5" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Rounded Emerald Badge -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#apTileGrad)"/>
+  <rect x="6.5" y="6.5" width="115" height="115" rx="25.5" stroke="#A7F3D0" stroke-opacity="0.35" stroke-width="2"/>
+
+  <!-- Top Academic Check Seal -->
+  <circle cx="64" cy="40" r="22" fill="#FFFFFF" fill-opacity="0.16"/>
+  <circle cx="64" cy="40" r="17" fill="#FFFFFF" fill-opacity="0.96"/>
+  <path d="M55.5 40.5L61.5 46.5L73.5 33.5" stroke="#0F766E" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- High-Contrast Accept Wordmark Pill -->
+  <rect x="12" y="71" width="104" height="39" rx="13" fill="url(#apRibbon)"/>
+  <text x="64" y="99" text-anchor="middle" fill="#065F46" font-family="Segoe UI, Arial, sans-serif" font-size="27" font-weight="800" letter-spacing="-0.6">Accept</text>
 </svg>

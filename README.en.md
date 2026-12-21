@@ -51,16 +51,6 @@
 
 ---
 
-## Development & Testing
-
-Requires Node.js 20+ (zero `npm install` dependencies required):
-
-```bash
-npm test       # Run native node:test unit tests
-npm run icons  # Regenerate brand PNG icons
-npm run pack   # Build dist/accept-paper-v1.0.0.zip
-```
-
 ## License
 
 Released under the [MIT License](LICENSE).
