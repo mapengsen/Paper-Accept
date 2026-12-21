@@ -1,7 +1,7 @@
 /**
  * Brand PNG icon generator for Accept paper.
- * Renders crisp anti-aliased icons (16, 32, 48, 128) featuring the emerald
- * badge with bold two-line "Paper" / "Accept" typography.
+ * Renders crisp anti-aliased icons (16, 32, 48, 128) featuring the clean emerald
+ * badge with bold two-line "Paper" / "Accept" typography (no extra checkmark).
  */
 
 import fs from 'node:fs';
@@ -29,7 +29,6 @@ function New-RoundedRectPath([float]$x, [float]$y, [float]$w, [float]$h, [float]
 }
 
 function Render-PaperAcceptIcon([int]$targetSize, [string]$outFile) {
-  # Render on a 512x512 master canvas then downsample with HighQualityBicubic
   $S = 512
   $bmp = New-Object System.Drawing.Bitmap($S, $S, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -58,48 +57,33 @@ function Render-PaperAcceptIcon([int]$targetSize, [string]$outFile) {
   $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(100, 167, 243, 208), 8)
   $g.DrawPath($rimPen, $rimPath)
 
-  # 2) Subtle check accent at top on larger icons
-  if (-not $isTiny) {
-    $chkPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(220, 167, 243, 208), 16)
-    $chkPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $chkPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $chkPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-    $pts = @(
-      (New-Object System.Drawing.PointF(222, 74)),
-      (New-Object System.Drawing.PointF(246, 98)),
-      (New-Object System.Drawing.PointF(292, 52))
-    )
-    $g.DrawLines($chkPen, $pts)
-    $chkPen.Dispose()
-  }
-
-  # 3) Line 1: Bold crisp white "Paper" on emerald background
+  # 2) Line 1: Bold crisp white "Paper" centered in top half
   $sf = New-Object System.Drawing.StringFormat
   $sf.Alignment = [System.Drawing.StringAlignment]::Center
   $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
 
-  $paperFontSize = if ($isTiny) { 142 } else { 126 }
+  $paperFontSize = if ($isTiny) { 142 } else { 140 }
   $paperFont = New-Object System.Drawing.Font("Segoe UI", $paperFontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
   $shadowBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(70, 4, 47, 46))
   $whiteBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 255, 255))
 
-  $paperY = if ($isTiny) { 32 } else { 100 }
-  $paperH = if ($isTiny) { 205 } else { 158 }
+  $paperY = 34
+  $paperH = 204
   $g.DrawString("Paper", $paperFont, $shadowBrush, (New-Object System.Drawing.RectangleF(0, ($paperY + 6), $S, $paperH)), $sf)
   $g.DrawString("Paper", $paperFont, $whiteBrush, (New-Object System.Drawing.RectangleF(0, $paperY, $S, $paperH)), $sf)
 
-  # 4) Line 2: High-contrast crisp white pill + bold dark-emerald "Accept"
-  $pillX = if ($isTiny) { 22 } else { 38 }
-  $pillY = if ($isTiny) { 248 } else { 270 }
+  # 3) Line 2: High-contrast crisp white pill + bold dark-emerald "Accept"
+  $pillX = if ($isTiny) { 22 } else { 32 }
+  $pillY = 250
   $pillW = $S - 2 * $pillX
-  $pillH = if ($isTiny) { 222 } else { 184 }
-  $pillR = if ($isTiny) { 56 } else { 54 }
+  $pillH = if ($isTiny) { 218 } else { 206 }
+  $pillR = 56
 
   $pillPath = New-RoundedRectPath $pillX $pillY $pillW $pillH $pillR
   $pillBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(252, 255, 255, 255))
   $g.FillPath($pillBrush, $pillPath)
 
-  $acceptFontSize = if ($isTiny) { 122 } else { 114 }
+  $acceptFontSize = if ($isTiny) { 122 } else { 120 }
   $acceptFont = New-Object System.Drawing.Font("Segoe UI", $acceptFontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
   $textBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 6, 95, 70))
   $acceptRect = New-Object System.Drawing.RectangleF($pillX, ($pillY - 6), $pillW, ($pillH + 6))
