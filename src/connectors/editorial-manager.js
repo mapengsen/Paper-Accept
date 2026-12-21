@@ -18,9 +18,22 @@ export function parseEditorialManagerHtml(html, pageUrl) {
 }
 
 export async function syncEditorialManagerAccount(account, options = {}) {
-  const url = account.siteUrl;
+  const url = String(account.siteUrl || '').trim();
   if (!url) {
-    throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, 'Editorial Manager URL is missing.');
+    throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, 'Editorial Manager 需要填写具体期刊网址（如 https://www.editorialmanager.com/pr/default.aspx）。');
+  }
+  try {
+    const parsed = new URL(url);
+    const slug = parsed.pathname.split('/').filter(Boolean)[0];
+    if (parsed.hostname.endsWith('editorialmanager.com') && !slug) {
+      throw new PortalTransportError(
+        ERROR_CODES.PARSE_ERROR,
+        'Editorial Manager 不能只填根域名，请填写具体期刊地址（例如 https://www.editorialmanager.com/pr/default.aspx）或在作者页面点工具栏图标一键接入。'
+      );
+    }
+  } catch (err) {
+    if (err instanceof PortalTransportError) throw err;
+    throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, 'Editorial Manager 站点网址格式无效。');
   }
 
   const res = await fetchTextSafe(url, {

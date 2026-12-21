@@ -228,13 +228,26 @@ export function renderPortalsTab(stage, ctx) {
     const meta = getPortalMeta(portalSelect.value);
     if (!meta) return;
     siteUrlInput.placeholder = meta.siteUrlPlaceholder || meta.defaultLoginUrl;
-    if (!siteUrlInput.value) siteUrlInput.value = meta.defaultLoginUrl;
-    hintSpan.textContent = `${isZh ? '代表期刊/会议' : 'Examples'}: ${meta.examples}`;
+    siteUrlInput.required = Boolean(meta.needsSiteUrl);
+    if (meta.needsSiteUrl) {
+      // Never pre-fill bare root domains like mc.manuscriptcentral.com/ which redirect externally
+      if (siteUrlInput.value === meta.defaultLoginUrl) {
+        siteUrlInput.value = '';
+      }
+      hintSpan.textContent = isZh
+        ? `请填写具体期刊投稿网址（例如 ${meta.siteUrlPlaceholder}），或打开该期刊作者中心后点工具栏图标一键接入。`
+        : `Enter your journal-specific URL (e.g. ${meta.siteUrlPlaceholder}), or click the toolbar icon on its Author Center.`;
+    } else {
+      if (!siteUrlInput.value) siteUrlInput.value = meta.defaultLoginUrl;
+      hintSpan.textContent = `${isZh ? '代表期刊/会议' : 'Examples'}: ${meta.examples}`;
+    }
     openLoginLink.href = meta.defaultLoginUrl;
   };
   portalSelect?.addEventListener('change', () => {
     const meta = getPortalMeta(portalSelect.value);
-    if (meta) siteUrlInput.value = meta.defaultLoginUrl;
+    if (meta) {
+      siteUrlInput.value = meta.needsSiteUrl ? '' : meta.defaultLoginUrl;
+    }
     syncPortalFormHints();
   });
   syncPortalFormHints();
@@ -273,6 +286,25 @@ export function renderPortalsTab(stage, ctx) {
     const fd = new FormData(e.target);
     const data = Object.fromEntries(fd.entries());
     const meta = getPortalMeta(data.portalId);
+    const rawUrl = String(data.siteUrl || '').trim();
+    if (meta?.needsSiteUrl) {
+      try {
+        const u = new URL(rawUrl);
+        const seg = u.pathname.split('/').filter(Boolean)[0];
+        if ((u.hostname.endsWith('manuscriptcentral.com') || u.hostname.endsWith('editorialmanager.com')) && !seg) {
+          showToast(
+            isZh
+              ? `请填写具体期刊投稿网址（例如 ${meta.siteUrlPlaceholder}），不要只填根域名。`
+              : `Please enter the journal-specific URL (e.g. ${meta.siteUrlPlaceholder}), not just the root domain.`,
+            'error'
+          );
+          return;
+        }
+      } catch {
+        showToast(isZh ? '请填写有效的具体期刊投稿网址。' : 'Please enter a valid journal portal URL.', 'error');
+        return;
+      }
+    }
     const resp = await sendHubMessage({
       type: 'AP_SAVE_PORTAL_ACCOUNT',
       account: {
