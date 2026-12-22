@@ -6,6 +6,8 @@
 
 ## Preprints
 
+- On arXiv, `submit/…` identifies a submission. An [on hold](https://info.arxiv.org/help/submit_status.html#on-hold) submission is awaiting checks. The author can preview the PDF after signing in. Announced articles link to their public abstract and PDF.
+
 - In Portals & Accounts, paste a public bioRxiv URL or DOI. You can also use the toolbar on the bioRxiv paper page. A versioned link tracks the newest version and displays the public version history.
 - For your own submissions, sign in to [arXiv](https://arxiv.org/user/) and open Article Submissions or Articles You Own. Only your own arXiv articles are tracked. For bioRxiv, visit the [bioRxiv Author Area](https://submit.biorxiv.org/). The extension looks for submission tables with IDs, titles and statuses. Both portals are included in Add all journals. If needed, leave the list open and check again. Sign in again when the session expires. On bioRxiv, add the public link separately if the public ID differs from the submission ID.
 

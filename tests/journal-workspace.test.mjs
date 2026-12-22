@@ -5,6 +5,7 @@ import { renderDashboardTab } from '../src/views/tab-dashboard.js';
 import { renderPortalsTab } from '../src/views/tab-portals.js';
 import { openNatureLogin } from '../src/views/nature-login.js';
 import { JOURNAL_SITES } from '../src/connectors/journal-sites.js';
+import { parseAuthorTables } from '../src/connectors/preprints.js';
 
 const i18n = createTranslator('zh-CN');
 function element(value = '') {
@@ -78,6 +79,29 @@ it('opens every manuscript timeline by default and remembers collapse per paper 
   assert.equal(stage.innerHTML.match(/class="timeline"/g).length, 1);
   button.events.click();
   assert.equal(stage.innerHTML.match(/class="timeline"/g).length, 2);
+});
+
+it('separates sign-in-only arXiv previews from public PDFs on the dashboard and timeline', () => {
+  const stage = element();
+  const render = (id, status, lang) => {
+    const [entry] = parseAuthorTables('arxiv', [[['Identifier','Title','Status'], [id,'Example',status]]]);
+    const state = { preferences: { dashboardGroupBy: 'stage' }, manuscripts: [{ ...entry, id: 'example', history: [entry] }] };
+    renderDashboardTab(stage, { i18n: createTranslator(lang), state });
+    return stage.innerHTML;
+  };
+  const held = render('submit/9901001', 'on hold', 'zh-CN');
+  assert.equal(held.match(/class="pill stage-on_hold"/g).length, 2);
+  assert.match(held, /暂缓公开/);
+  assert.match(held, /预览 PDF（需登录）/);
+  assert.match(held, /https:\/\/arxiv.org\/submit\/9901001\/view"/);
+  assert.match(held, /https:\/\/arxiv.org\/user\/"/);
+  assert.doesNotMatch(held, /预印本已公开|查看预印本|公开 PDF|\/abs\/|\/pdf\//);
+  const posted = render('arXiv:2401.12345', '', 'en');
+  assert.match(posted, /Preprint posted/);
+  assert.match(posted, /https:\/\/arxiv.org\/pdf\/2401.12345"/);
+  assert.match(posted, /https:\/\/arxiv.org\/abs\/2401.12345"/);
+  assert.doesNotMatch(posted, /Preview PDF/);
+  assert.doesNotMatch(render('submit/9901002', 'incomplete', 'en'), /Preview PDF|Public PDF/);
 });
 
 it('wires both buttons to the worker, supports concurrent clicks and filters enrolled sites', async (t) => {

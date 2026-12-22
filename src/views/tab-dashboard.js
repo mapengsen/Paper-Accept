@@ -3,6 +3,7 @@
  */
 
 import { EDITORIAL_STAGES, STAGE_ORDER, TERMINAL_STAGES } from '../core/schema.js';
+import { arxivEntry } from '../core/arxiv-record.js';
 import { daysElapsedSince, normalizeDateIso } from '../core/stage-classifier.js';
 import { renderManuscriptsCsv, renderManuscriptsMarkdown } from '../core/archive-codec.js';
 import { addJournalsButton, bindAddJournals } from './journal-enrollment.js';
@@ -271,7 +272,11 @@ function renderTimeline(events, t) {
 function renderPaperRow(m, t, isZh) {
   const expanded = !collapsedIds.has(m.id);
   const mts = m.portalId === 'nature_mts';
-  const publicPreprint = m.stage === 'preprint';
+  const arxiv = m.portalId === 'arxiv' ? arxivEntry(m.manuscriptId, m.rawStatus) : null;
+  const publicPreprint = m.stage === EDITORIAL_STAGES.PREPRINT && (m.portalId !== 'arxiv' || Boolean(arxiv?.pdfUrl));
+  const detailUrl = arxiv?.sourceUrl || m.detailUrl;
+  const detailLabel = publicPreprint ? (isZh ? '查看预印本' : 'View preprint')
+    : arxiv ? (isZh ? '作者中心' : 'Author dashboard') : t('openPortalBtn');
   const awaitingStatus = mts && m.rawStatus === 'Live Manuscripts';
   const days = mts ? daysElapsedSince(awaitingStatus ? null : m.statusDate) : daysElapsedSince(m.statusDate || m.lastChangedAt);
   const title = mts && m.title === m.manuscriptId
@@ -287,6 +292,9 @@ function renderPaperRow(m, t, isZh) {
           </button>
           <div class="paper-status-raw">
             <strong>${escapeHtml(m.rawStatus)}</strong>
+            ${arxiv?.stage === EDITORIAL_STAGES.ON_HOLD ? (isZh ? ' · arXiv 正在检查，本次提交尚未公开' : ' · arXiv is checking this submission. It is not public yet.') : ''}
+            ${arxiv?.previewUrl ? ` · <a href="${escapeHtml(arxiv.previewUrl)}" target="_blank" rel="noopener noreferrer">${isZh ? '预览 PDF（需登录）' : 'Preview PDF (sign-in required)'} ↗</a>` : ''}
+            ${arxiv?.pdfUrl && publicPreprint ? ` · <a href="${escapeHtml(arxiv.pdfUrl)}" target="_blank" rel="noopener noreferrer">${isZh ? '公开 PDF' : 'Public PDF'} ↗</a>` : ''}
             ${awaitingStatus ? ` · <a href="https://researcher.nature.com/your-submissions" target="_blank" rel="noopener noreferrer">${isZh ? '在 Researcher Home 查看详细状态' : 'Check status in Researcher Home'} ↗</a>` : ''}
             ${c ? `
               <span class="chip" style="margin-left:6px;">
@@ -310,7 +318,7 @@ function renderPaperRow(m, t, isZh) {
           <div class="actions-row">
             <button type="button" class="btn btn-sm btn-ai-soft" data-ai-retarget="${escapeHtml(m.id)}">✨ ${escapeHtml(t('aiRetargetBtn'))}</button>
             <button type="button" class="btn btn-sm" data-edit-paper="${escapeHtml(m.id)}">${escapeHtml(t('editNotesBtn'))}</button>
-            ${m.detailUrl ? `<a class="btn btn-sm" href="${escapeHtml(m.detailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(publicPreprint ? (isZh ? '查看预印本' : 'View preprint') : t('openPortalBtn'))} ↗</a>` : ''}
+            ${detailUrl ? `<a class="btn btn-sm" href="${escapeHtml(detailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(detailLabel)} ↗</a>` : ''}
             <button type="button" class="btn btn-sm btn-danger" data-delete-paper="${escapeHtml(m.id)}" title="${escapeHtml(t('deleteBtn'))}">🗑</button>
           </div>
         </div>

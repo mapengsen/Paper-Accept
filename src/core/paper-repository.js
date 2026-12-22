@@ -18,6 +18,7 @@ import {
   normalizeDateIso,
   parseReviewCounters,
 } from './stage-classifier.js';
+import { repairArxivSubmission } from './arxiv-record.js';
 import {
   isSnappFallbackJournal,
   normalizeSnappObservations,
@@ -117,6 +118,10 @@ export class PaperRepository {
     const list = res[STORAGE_KEYS.MANUSCRIPTS];
     if (!Array.isArray(list)) return [];
     const { kept, artifacts } = splitLegacySnappRecords(list);
+    let repaired = false;
+    for (const paper of kept) {
+      if (repairArxivSubmission(paper)) repaired = true;
+    }
     if (artifacts.length) {
       // Quarantine known false positives on first read (including old backups).
       // Keep the original rows locally, separate from tracked papers and alerts.
@@ -128,6 +133,8 @@ export class PaperRepository {
         [STORAGE_KEYS.MANUSCRIPTS]: kept,
         [STORAGE_KEYS.UNREAD_CHANGES]: (saved[STORAGE_KEYS.UNREAD_CHANGES] || []).filter((ev) => !ids.has(ev.manuscriptKey)),
       });
+    } else if (repaired) {
+      await this.saveManuscripts(kept);
     }
     return kept;
   }

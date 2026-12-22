@@ -1,9 +1,10 @@
 import { buildObservedRecord, collapseSpaces, decodeHtmlEntities, extractHtmlTables, stripHtmlTags } from './base-connector.js';
 import { fetchTextSafe } from '../core/safe-fetch.js';
 import { normalizeDateIso } from '../core/stage-classifier.js';
+import { ARXIV_DASHBOARD, arxivEntry } from '../core/arxiv-record.js';
 
 export const PREPRINT_SITES = Object.freeze({
-  arxiv: { name: 'arXiv', dashboard: 'https://arxiv.org/user/', section: 'Article Submissions' },
+  arxiv: { name: 'arXiv', dashboard: ARXIV_DASHBOARD, section: 'Article Submissions' },
   biorxiv: { name: 'bioRxiv', dashboard: 'https://submit.biorxiv.org/', section: 'Author Area' },
 });
 
@@ -37,15 +38,6 @@ export function parseBioRxiv(input) {
   id = id.replace(/^doi:\s*/i, '').replace(/\.(?:full(?:\.pdf)?|abstract|pdf)$/i, '').replace(/v[1-9]\d*$/i, '');
   if (!/^10\.(?:1101|64898)\/(?:\d{4}\.\d\d\.\d\d\.)?\d{4,10}$/.test(id)) return null;
   return { kind: 'biorxiv', token: id, sourceUrl: 'https://www.biorxiv.org/content/' + id };
-}
-
-// Called only for IDs found in the signed-in arXiv user's own tables.
-// The public abstract URL is a display link, never a polling target.
-function ownedArxivArticle(id) {
-  const match = id.match(/^(?:arxiv:\s*)?(\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(v[1-9]\d*)?$/i);
-  if (!match) return null;
-  const token = match[1].toLowerCase();
-  return { token, sourceUrl: 'https://arxiv.org/abs/' + token, version: match[2] };
 }
 
 function biorxivVersions(text, token) {
@@ -100,13 +92,14 @@ export function parseAuthorTables(kind, tables) {
       const title = get(titleField);
       const status = get(statusField);
       if (!title || !/\d/.test(id) || id.length > 90 || title.length > 1000 || status.length > 120) continue;
-      const article = kind === 'arxiv' ? ownedArxivArticle(id) : parseBioRxiv(id);
-      if (kind === 'arxiv' && !article && !/^(?:submit\/|submission\s*#?\s*)?\d+$/i.test(id)) continue;
-      if (!status && !article) continue;
+      const article = kind === 'arxiv' ? arxivEntry(id, status) : parseBioRxiv(id);
+      if (kind === 'arxiv' && !article) continue;
+      const stage = article?.stage || (article ? 'preprint' : 'submitted');
+      if (!status && stage !== 'preprint') continue;
       const manuscriptId = article?.token || id;
       result.set(manuscriptId, buildObservedRecord({
         portalId: kind, journal: site.name, portalLabel: site.name, manuscriptId, title,
-        rawStatus: status || (article?.version ? 'arXiv ' + article.version : 'Posted'), stage: article ? 'preprint' : 'submitted',
+        rawStatus: status || (article?.version ? 'arXiv ' + article.version : 'Posted'), stage,
         submittedDate: get(/^(?:date submitted|submitted(?: on)?|submission date|date received)$/),
         statusDate: get(/^(?:last updated|status date|updated|last modified|date posted)$/),
         detailUrl: article?.sourceUrl || site.dashboard, portalUrl: site.dashboard,

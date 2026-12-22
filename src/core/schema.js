@@ -26,6 +26,10 @@ export const ALARM_NAMES = Object.freeze({
  * Canonical editorial workflow stages in logical progression order.
  */
 export const EDITORIAL_STAGES = Object.freeze({
+  DRAFT: 'draft',
+  PROCESSING: 'processing',
+  ON_HOLD: 'on_hold',
+  QUEUED: 'queued',
   SUBMITTED: 'submitted',
   PREPRINT: 'preprint',
   EDITORIAL: 'editorial',
@@ -51,7 +55,11 @@ export const STAGE_ORDER = Object.freeze([
   EDITORIAL_STAGES.REVIEW,
   EDITORIAL_STAGES.CONSIDERATION,
   EDITORIAL_STAGES.EDITORIAL,
+  EDITORIAL_STAGES.ON_HOLD,
+  EDITORIAL_STAGES.DRAFT,
   EDITORIAL_STAGES.SUBMITTED,
+  EDITORIAL_STAGES.PROCESSING,
+  EDITORIAL_STAGES.QUEUED,
   EDITORIAL_STAGES.PREPRINT,
   EDITORIAL_STAGES.UNKNOWN,
   EDITORIAL_STAGES.ACCEPTED,

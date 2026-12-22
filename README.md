@@ -18,6 +18,7 @@
 - **后台定时同步与桌面通知** 默认每 24 小时更新一次。可在「设置与 API」改为每 1、4、12 小时或仅手动刷新。重启浏览器会保留同步计划，错过的更新只补查一次。首次同步静默建库，后续状态变更通过桌面通知和扩展角标提示。支持跨平台去重和重投稿件关联。
 - **arXiv 和 bioRxiv 预印本**。在「平台与账号 → 预印本追踪」粘贴 bioRxiv 公开链接或 DOI，也可以直接在 bioRxiv 公开论文页点击工具栏图标。带版本的链接会自动追踪最新版本，时间线显示公开版本历史。
 - **自己的预印本投稿**。打开 [arXiv 用户中心](https://arxiv.org/user/) 的 Article Submissions 和 Articles You Own（只追踪自己账号的文章），或 [bioRxiv](https://submit.biorxiv.org/) 的 Author Area，登录并打开投稿列表。插件会尝试读取带编号、标题和状态的表格。也可在「平台与账号」选择平台后保存并验证。「一键添加所有期刊」包含两个作者中心。会话失效时需重新登录，如网站仅在页面内提供信息，请保持列表页打开后点击「立即查询」。bioRxiv 私人投稿编号与公开编号不同时请另行添加公开链接。
+- **arXiv 投稿状态**。`submit/…` 是投稿编号。`on hold` 表示暂缓公开，arXiv 正在检查本次提交。作者登录后可预览稿件。正式公告后，已公开的文章会显示摘要页与公开 PDF 链接。[查看 arXiv 状态说明](https://info.arxiv.org/help/submit_status.html#on-hold)
 - **免登录直连追踪**：
   - **Elsevier**（`track.authorhub.elsevier.com` 确认邮件追踪链接 / UUID）
   - **APS**（Physical Review 系列：稿件号 + 作者姓）

@@ -1,6 +1,6 @@
 # Paper Accept 隐私政策 · Privacy policy
 
-适用于 Paper Accept 1.1.0。English below.
+适用于 Paper Accept 1.1.x。English below.
 
 ## 本地数据和用途
 
@@ -22,7 +22,7 @@ Paper Accept 帮助作者管理论文投稿和预印本。扩展在支持的投�
 
 ## English
 
-Paper Accept 1.1.0 helps authors manage manuscripts and preprints. It reads manuscript information on supported submission pages and checks the current page when you open the toolbar popup. Regular checks of a custom site require permission for that site.
+Paper Accept 1.1.x helps authors manage manuscripts and preprints. It reads manuscript information on supported submission pages and checks the current page when you open the toolbar popup. Regular checks of a custom site require permission for that site.
 
 **Local records.** The extension stores titles, identifiers, venues, authors, available abstracts, dates, status and version history, notes, connected URLs and tracking tokens, usernames, preferences, sync logs, venue queries, recommendations and bookmarks in the current browser profile. Desktop notifications may display manuscript details. You can disable notifications and scheduled checks. Passwords you enter for automatic login and model API keys are encrypted locally using WebCrypto with key material managed in IndexedDB. Ordinary records, usernames and logs are not separately encrypted. Paper Accept does not collect password submissions from normal website sign-ins.
 

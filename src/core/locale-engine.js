@@ -12,6 +12,10 @@ const MESSAGES = {
     navPortals: '平台与账号',
     navSettings: '设置与 API',
 
+    stage_draft: '尚未提交',
+    stage_processing: '处理中',
+    stage_on_hold: '暂缓公开',
+    stage_queued: '待公开',
     stage_submitted: '已投稿',
     stage_preprint: '预印本已公开',
     stage_editorial: '编辑处理',
@@ -137,6 +141,10 @@ const MESSAGES = {
     navPortals: 'Portals & Accounts',
     navSettings: 'Settings & API',
 
+    stage_draft: 'Incomplete',
+    stage_processing: 'Processing',
+    stage_on_hold: 'On hold',
+    stage_queued: 'Queued for announcement',
     stage_submitted: 'Submitted',
     stage_preprint: 'Preprint posted',
     stage_editorial: 'With Editor',

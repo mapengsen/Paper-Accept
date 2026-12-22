@@ -68,9 +68,56 @@ it('uses the active arXiv session for Article Submissions without treating actio
   });
   assert.equal(rows[0].rawStatus, 'on hold');
   assert.equal(rows[0].manuscriptId, 'submit/123456');
+  assert.equal(rows[0].stage, 'on_hold');
+  assert.equal(rows[0].detailUrl, PREPRINT_SITES.arxiv.dashboard);
   assert.equal(rows[0].statusDate, null);
   assert.equal(detectPortalFromUrl('https://arxiv.org/abs/2401.12345'), null);
   assert.equal(missingJournalSites([]).filter((s) => PREPRINT_SITES[s.portalId]).length, 2);
+});
+
+it('keeps seven-digit arXiv submissions private, including numbers resembling an old archive ID', () => {
+  const rows = parseAuthorTables('arxiv', [[['Identifier', 'Title', 'Status'],
+    ['submit/8123456', 'Paper A', 'on hold'],
+    ['submit/9901001', 'Paper B', 'Submitted'],
+    ['submit/9901002', 'Paper C', 'Processing'],
+    ['submit/9901003', 'Paper D', 'Incomplete'],
+    ['submit/9901004', 'Paper E', ''],
+    ['submit/9901005v1', 'Invalid ID', ''],
+    ['hep-th/9901001v3', 'Legacy', ''],
+    ['arXiv:2401.12345', 'Public', ''],
+  ]]);
+  assert.deepEqual(rows.map(r => r.stage), ['on_hold', 'queued', 'processing', 'draft', 'preprint', 'preprint']);
+  assert.ok(rows.slice(0, 4).every(r => r.detailUrl === PREPRINT_SITES.arxiv.dashboard));
+  assert.equal(rows[4].detailUrl, 'https://arxiv.org/abs/hep-th/9901001');
+  assert.equal(rows[4].rawStatus, 'arXiv v3');
+  assert.equal(rows[5].detailUrl, 'https://arxiv.org/abs/2401.12345');
+});
+
+it('repairs stored arXiv stages, links and timelines silently, even before the next sync', async () => {
+  const repo = new PaperRepository();
+  const id = 'submit/9901001';
+  const table = (status) => parseAuthorTables('arxiv', [[['Identifier','Title','Status'], [id,'Example',status]]]);
+  const [entry] = table('on hold');
+  await repo.mergeObservedManuscripts('arxiv', [entry]);
+  const [saved] = await repo.getManuscripts();
+  const legacy = { ...saved, stage: 'preprint', detailUrl: 'https://arxiv.org/abs/' + id, notes: 'Keep me',
+    history: [{ ...saved.history[0], rawStatus: 'submitted', stage: 'preprint' },
+      { ...saved.history[0], stage: 'preprint' }] };
+  await repo.saveManuscripts([legacy]);
+  const [fixed] = await repo.getManuscripts();
+  assert.equal(fixed.detailUrl, PREPRINT_SITES.arxiv.dashboard);
+  assert.equal(fixed.stage, 'on_hold');
+  assert.equal(fixed.notes, 'Keep me');
+  assert.equal(fixed.lastChangedAt, saved.lastChangedAt);
+  assert.deepEqual(fixed.history.map(e => e.stage), ['queued', 'on_hold']);
+  assert.doesNotMatch(JSON.stringify(await repo.exportSnapshot()), /abs\/submit/);
+  assert.deepEqual((await repo.mergeObservedManuscripts('arxiv', table('on hold'))).changeEvents, []);
+  assert.deepEqual(await repo.getUnreadChanges(), []);
+  assert.equal((await repo.getManuscripts())[0].history.length, 2);
+  const { changeEvents } = await repo.mergeObservedManuscripts('arxiv', table('submitted'));
+  assert.equal(changeEvents.length, 1);
+  assert.equal(changeEvents[0].fromStage, 'on_hold');
+  assert.equal(changeEvents[0].toStage, 'queued');
 });
 
 it('reads bioRxiv author tables including detail pages, without storing session links', async () => {
