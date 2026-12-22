@@ -1,14 +1,14 @@
 {
   "appName": {
-    "message": "Accept paper",
+    "message": "Paper Accept",
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Track manuscript peer-review status across publishers, get AI-powered journal & conference recommendations, and open official submission guidelines directly.",
+    "message": "Track journal submissions and preprint versions, compare venues with AI, and find author guidelines.",
     "description": "Extension description"
   },
   "toolbarTitle": {
-    "message": "Accept paper — Manuscript Tracker & AI Venue Advisor",
+    "message": "Paper Accept — Manuscript Tracker & AI Venue Advisor",
     "description": "Browser toolbar tooltip"
   }
 }

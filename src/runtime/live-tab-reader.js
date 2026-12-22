@@ -1,5 +1,5 @@
 /**
- * Accept paper — Live Chrome Tab / Minimized-Window SPA Reader.
+ * Paper Accept — Live Chrome Tab / Minimized-Window SPA Reader.
  *
  * Modern publisher portals (Springer Nature researcher.nature.com / SNAPP,
  * Wiley Author Services, IEEE Research Exchange, Elsevier Track) are JS-rendered
@@ -13,12 +13,15 @@
  */
 
 import { ERROR_CODES, PortalTransportError } from '../core/safe-fetch.js';
+import { accountSiteKey } from '../connectors/journal-sites.js';
+import { authorPortal, PREPRINT_SITES } from '../connectors/preprints.js';
+import { mergeMtsPages } from '../connectors/nature-mts.js';
 
 function waitMs(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function runInspectorOnTab(tabId) {
+export async function runInspectorOnTab(tabId) {
   try {
     const resp = await chrome.tabs.sendMessage(tabId, { type: 'AP_INSPECT_CURRENT_PAGE' });
     if (resp?.ok) return resp;
@@ -42,8 +45,8 @@ async function runInspectorOnTab(tabId) {
 /**
  * Checks whether the user already has an open tab for the portal host/path.
  */
-async function findOpenPortalTab(targetUrls) {
-  if (typeof chrome === 'undefined' || !chrome.tabs?.query) return null;
+async function findOpenPortalTabs(portalId, targetUrls) {
+  if (typeof chrome === 'undefined' || !chrome.tabs?.query) return [];
   const hostSet = new Set();
   for (const u of targetUrls) {
     try {
@@ -52,25 +55,24 @@ async function findOpenPortalTab(targetUrls) {
       // Ignore invalid URL
     }
   }
-  if (!hostSet.size) return null;
+  if (!hostSet.size) return [];
 
   try {
     const tabs = await chrome.tabs.query({});
-    for (const tab of tabs) {
-      if (!tab.id || !tab.url) continue;
+    return tabs.filter((tab) => {
+      if (!tab.id || !tab.url) return false;
       try {
         const parsed = new URL(tab.url);
-        if (hostSet.has(parsed.hostname.toLowerCase())) {
-          return tab;
-        }
+        if (PREPRINT_SITES[portalId]) return authorPortal(parsed) === portalId;
+        return hostSet.has(parsed.hostname.toLowerCase())
+          && targetUrls.some((url) => accountSiteKey(portalId, url) === accountSiteKey(portalId, tab.url));
       } catch {
-        // Ignore non-http tabs
+        return false;
       }
-    }
+    });
   } catch {
-    return null;
+    return [];
   }
-  return null;
 }
 
 /**
@@ -83,7 +85,8 @@ export async function inspectPortalInLiveTab({
   urls,
   timeoutMs = 22000,
 }) {
-  if (typeof chrome === 'undefined' || !chrome.windows?.create) {
+  const authorPage = PREPRINT_SITES[portalId];
+  if (typeof chrome === 'undefined' || (!authorPage && portalId !== 'nature_mts' && !chrome.windows?.create)) {
     return { manuscripts: [], loginRequired: false, usedLiveTab: false };
   }
 
@@ -93,9 +96,19 @@ export async function inspectPortalInLiveTab({
   }
 
   // Step 1: Try an already-open matching browser tab first (zero window flicker!)
-  const existingTab = await findOpenPortalTab(candidateUrls);
-  if (existingTab?.id) {
+  const existingTabs = await findOpenPortalTabs(portalId, candidateUrls);
+  const mtsRows = [];
+  if (portalId === 'nature_mts') existingTabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+  for (const existingTab of existingTabs) {
     const existingResult = await runInspectorOnTab(existingTab.id);
+    if (authorPage && existingResult?.portalId !== portalId) continue;
+    if (portalId === 'nature_mts') {
+      if (existingResult?.portalId === portalId &&
+          accountSiteKey(portalId, existingResult.url) === accountSiteKey(portalId, existingTab.url)) {
+        mtsRows.push(...(existingResult.manuscripts || []));
+      }
+      continue;
+    }
     if (existingResult?.manuscripts?.length > 0) {
       return {
         manuscripts: existingResult.manuscripts.map((m) => ({ ...m, portalId: portalId || m.portalId })),
@@ -106,7 +119,12 @@ export async function inspectPortalInLiveTab({
     }
   }
 
+  if (authorPage) return { manuscripts: [], loginRequired: false, usedLiveTab: existingTabs.length > 0 };
   // Step 2: Open a temporary minimized window to hydrate SSO + SPA DOM
+  if (portalId === 'nature_mts') {
+    // MTS requires a journal-specific author session, not the SNAPP SSO flow.
+    return { manuscripts: mergeMtsPages(mtsRows), loginRequired: false, usedLiveTab: existingTabs.length > 0 };
+  }
   const primaryUrl = candidateUrls[0];
   let win = null;
   try {

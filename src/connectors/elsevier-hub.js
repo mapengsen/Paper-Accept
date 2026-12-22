@@ -1,5 +1,5 @@
 /**
- * Accept paper — Elsevier Track Your Submission connector.
+ * Paper Accept — Elsevier Track Your Submission connector.
  * Tracks manuscripts using the public UUID link from Elsevier confirmation emails
  * (`https://track.authorhub.elsevier.com/?uuid=...`) — no account login required.
  */

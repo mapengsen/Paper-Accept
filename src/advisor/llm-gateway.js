@@ -1,5 +1,5 @@
 /**
- * Accept paper — Multi-provider LLM API gateway.
+ * Paper Accept — Multi-provider LLM API gateway.
  * Supports OpenAI-compatible APIs (OpenAI, DeepSeek, Qwen/DashScope, SiliconFlow,
  * Moonshot, Zhipu, OpenRouter, Ollama, custom), Anthropic Claude, and Google Gemini.
  */
@@ -137,7 +137,11 @@ export async function callLlmChat({
   }
 
   // Allow empty key only for localhost/Ollama endpoints
-  const isLocal = /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?\b/i.test(profile.baseUrl || '');
+  const url = new URL(profile.baseUrl);
+  const isLocal = ['localhost', '127.0.0.1'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(isLocal && url.protocol === 'http:')) {
+    throw new LlmGatewayError('Use HTTPS for remote AI providers.');
+  }
   if (!apiKey && !isLocal) {
     throw new LlmGatewayError('API key is missing for the selected LLM profile.');
   }

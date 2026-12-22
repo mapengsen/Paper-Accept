@@ -1,5 +1,5 @@
 /**
- * Accept paper — Tab 5: LLM API Settings, General Preferences, Encrypted Backup, and Logs.
+ * Paper Accept — Tab 5: LLM API Settings, General Preferences, Encrypted Backup, and Logs.
  */
 
 import { LLM_PROVIDER_PRESETS } from '../core/schema.js';
@@ -23,6 +23,7 @@ export function renderSettingsTab(stage, ctx) {
       <div>
         <h1 class="page-title">⚙️ ${escapeHtml(t('settingsTitle'))}</h1>
       </div>
+      <a class="btn btn-sm" href="https://github.com/mapengsen/Paper-Accept/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">${isZh ? '隐私政策' : 'Privacy policy'} ↗</a>
     </div>
 
     <!-- Section 1: LLM API Configuration -->
@@ -135,9 +136,9 @@ export function renderSettingsTab(stage, ctx) {
           <label>${isZh ? '后台自动查询频率' : 'Background Polling Interval'}</label>
           <select class="select" id="pref-poll">
             <option value="1" ${Number(prefs.pollIntervalHours) === 1 ? 'selected' : ''}>${isZh ? '每 1 小时' : 'Every 1 hour'}</option>
-            <option value="4" ${Number(prefs.pollIntervalHours) === 4 ? 'selected' : ''}>${isZh ? '每 4 小时（推荐）' : 'Every 4 hours (recommended)'}</option>
+            <option value="4" ${Number(prefs.pollIntervalHours) === 4 ? 'selected' : ''}>${isZh ? '每 4 小时' : 'Every 4 hours'}</option>
             <option value="12" ${Number(prefs.pollIntervalHours) === 12 ? 'selected' : ''}>${isZh ? '每 12 小时' : 'Every 12 hours'}</option>
-            <option value="24" ${Number(prefs.pollIntervalHours) === 24 ? 'selected' : ''}>${isZh ? '每 24 小时' : 'Every 24 hours'}</option>
+            <option value="24" ${Number(prefs.pollIntervalHours) === 24 ? 'selected' : ''}>${isZh ? '每天一次（每 24 小时，默认）' : 'Daily (every 24 hours, default)'}</option>
             <option value="0" ${Number(prefs.pollIntervalHours) === 0 ? 'selected' : ''}>${isZh ? '仅手动刷新' : 'Manual only'}</option>
           </select>
         </div>
@@ -147,10 +148,6 @@ export function renderSettingsTab(stage, ctx) {
         <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
           <input type="checkbox" id="pref-notif" ${prefs.notificationsEnabled ? 'checked' : ''}>
           <span>${isZh ? '稿件状态变化时发送桌面通知' : 'Send desktop notification on status change'}</span>
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
-          <input type="checkbox" id="pref-capture-login" ${prefs.captureLoginsEnabled ? 'checked' : ''}>
-          <span>${isZh ? '在支持的投稿网站登录时自动记住加密账号' : 'Auto-capture encrypted credentials when signing into supported portals'}</span>
         </label>
       </div>
     </section>
@@ -168,7 +165,7 @@ export function renderSettingsTab(stage, ctx) {
         <button type="button" class="btn btn-primary btn-sm" id="btn-export-backup">🔒 ${escapeHtml(t('exportBackupBtn'))}</button>
         <label class="btn btn-sm" style="cursor:pointer;">
           📂 ${escapeHtml(t('importBackupBtn'))}
-          <input type="file" id="input-import-backup" accept=".json,.acceptpaper" style="display:none;">
+          <input type="file" id="input-import-backup" accept=".json,.paperaccept,.acceptpaper" style="display:none;">
         </label>
         <button type="button" class="btn btn-sm btn-danger" id="btn-wipe-all" style="margin-left:auto;">🗑 ${escapeHtml(t('wipeAllBtn'))}</button>
       </div>
@@ -325,7 +322,6 @@ export function renderSettingsTab(stage, ctx) {
   bindPref('#pref-theme', 'theme');
   bindPref('#pref-poll', 'pollIntervalHours', Number);
   bindPref('#pref-notif', 'notificationsEnabled');
-  bindPref('#pref-capture-login', 'captureLoginsEnabled');
 
   // Encrypted backup export
   stage.querySelector('#btn-export-backup')?.addEventListener('click', async () => {
@@ -337,7 +333,7 @@ export function renderSettingsTab(stage, ctx) {
     }
     const resp = await sendHubMessage({ type: 'AP_EXPORT_ENCRYPTED_BACKUP', passphrase });
     if (resp?.ok) {
-      downloadTextFile(`accept-paper-backup-${new Date().toISOString().slice(0, 10)}.json`, resp.archiveText, 'application/json');
+      downloadTextFile(`paper-accept-backup-${new Date().toISOString().slice(0, 10)}.json`, resp.archiveText, 'application/json');
       showToast(isZh ? '已导出加密备份文件' : 'Encrypted backup downloaded');
     } else {
       showToast(resp?.error || 'Export failed', 'error');

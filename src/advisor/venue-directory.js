@@ -1,5 +1,5 @@
 /**
- * Accept paper — Curated verified academic venue directory.
+ * Paper Accept — Curated verified academic venue directory.
  * Contains official homepages, Guide for Authors / Instructions for Authors URLs,
  * and Submission System URLs across major disciplines so users can open official
  * submission guidelines directly without broken LLM-guessed URLs.
@@ -162,6 +162,19 @@ export const VERIFIED_VENUES = Object.freeze([
     submissionUrl: 'https://www.jmlr.org/author-info.html',
   },
   {
+    name: 'Nature Methods',
+    shortName: 'Nat. Methods',
+    aliases: ['NM', 'Nat Methods', 'nmeth'],
+    type: 'journal',
+    category: 'medicine_bio',
+    publisher: 'Springer Nature',
+    issn: '1548-7105',
+    openAccess: 'Hybrid',
+    homepageUrl: 'https://www.nature.com/nmeth/',
+    guidelinesUrl: 'https://www.nature.com/nmeth/submission-guidelines',
+    submissionUrl: 'https://mts-nmeth.nature.com/cgi-bin/main.plex',
+  },
+  {
     name: 'Nature Machine Intelligence',
     shortName: 'Nat. Mach. Intell.',
     aliases: ['NMI'],
@@ -175,7 +188,7 @@ export const VERIFIED_VENUES = Object.freeze([
     templateHint: 'Nature Portfolio formatting (double-spaced manuscript)',
     homepageUrl: 'https://www.nature.com/natmachintell/',
     guidelinesUrl: 'https://www.nature.com/natmachintell/submission-guidelines',
-    submissionUrl: 'https://mts-natmachintell.nature.com/',
+    submissionUrl: 'https://mts-natmachintell.nature.com/cgi-bin/main.plex',
   },
   {
     name: 'Pattern Recognition',
@@ -871,7 +884,7 @@ export const VERIFIED_VENUES = Object.freeze([
     templateHint: 'Nature Partner Journals manuscript style',
     homepageUrl: 'https://www.nature.com/npjdigitalmed/',
     guidelinesUrl: 'https://www.nature.com/npjdigitalmed/submission-guidelines',
-    submissionUrl: 'https://mts-npjdigitalmed.nature.com/',
+    submissionUrl: 'https://mts-npjdigitalmed.nature.com/cgi-bin/main.plex',
   },
   {
     name: 'Journal of Chemical Information and Modeling',
@@ -1133,7 +1146,7 @@ export const VERIFIED_VENUES = Object.freeze([
     templateHint: 'Nature formatting guide (initial format-free PDF)',
     homepageUrl: 'https://www.nature.com/nature/',
     guidelinesUrl: 'https://www.nature.com/nature/for-authors/formatting-guide',
-    submissionUrl: 'https://mts-nature.nature.com/',
+    submissionUrl: 'https://mts-nature.nature.com/cgi-bin/main.plex',
   },
   {
     name: 'Nature Communications',
@@ -1149,7 +1162,7 @@ export const VERIFIED_VENUES = Object.freeze([
     templateHint: 'Nature Portfolio guidelines + Reporting Summary',
     homepageUrl: 'https://www.nature.com/ncomms/',
     guidelinesUrl: 'https://www.nature.com/ncomms/submit/submission-guidelines',
-    submissionUrl: 'https://mts-ncomms.nature.com/',
+    submissionUrl: 'https://mts-ncomms.nature.com/cgi-bin/main.plex',
   },
   {
     name: 'Scientific Reports',

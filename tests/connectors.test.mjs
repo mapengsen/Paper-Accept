@@ -120,7 +120,7 @@ describe('Publisher connectors & universal table detector', () => {
     const html = `
       <main>
         <article class="submission-card">
-          <h3><a href="https://submission.springernature.com/submission-details/c551ec5d-1111-2222-3333-444455556666">Graph Diffusion for Drug Discovery</a></h3>
+          <h3><a href="https://submission.springernature.com/submission-details/12345678-1111-2222-3333-444455556666">Graph Diffusion for Drug Discovery</a></h3>
           <dl><dt>Journal</dt><dd>Nature Communications</dd></dl>
           <ol class="progress-steps">
             <li>Submission received - completed</li>
@@ -141,6 +141,6 @@ describe('Publisher connectors & universal table detector', () => {
     assert.equal(rows[0].journal, 'Nature Communications');
     assert.equal(rows[0].rawStatus, 'With editor');
     assert.equal(rows[0].stage, EDITORIAL_STAGES.EDITORIAL);
-    assert.equal(rows[0].manuscriptId, 'c551ec5d-1111-2222-3333-444455556666');
+    assert.equal(rows[0].manuscriptId, '12345678-1111-2222-3333-444455556666');
   });
 });

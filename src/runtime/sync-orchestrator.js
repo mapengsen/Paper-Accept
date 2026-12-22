@@ -1,5 +1,5 @@
 /**
- * Accept paper — Background polling orchestrator, notification dispatcher,
+ * Paper Accept — Background polling orchestrator, notification dispatcher,
  * and toolbar badge updater.
  */
 
@@ -7,6 +7,8 @@ import { defaultRepository } from '../core/paper-repository.js';
 import { defaultCipherBox } from '../core/cipher-box.js';
 import { createTranslator } from '../core/locale-engine.js';
 import { ERROR_CODES, PortalTransportError } from '../core/safe-fetch.js';
+import { needsScholarOneJournal } from '../core/scholarone-url.js';
+import { mergeMtsPages } from '../connectors/nature-mts.js';
 import {
   getLiveSyncUrlsForAccount,
   getPortalMeta,
@@ -16,9 +18,13 @@ import {
 } from '../connectors/registry.js';
 import { isUserActiveOnPortal, renewPortalSessionInWindow } from './session-runner.js';
 import { inspectPortalInLiveTab } from './live-tab-reader.js';
+import { scanOpenJournalSites } from './journal-enrollment.js';
+import { readMtsWithLogin } from './nature-mts-session.js';
 
 const SPA_LIVE_TAB_PORTALS = new Set([
+  'arxiv', 'biorxiv',
   'springer_snapp',
+  'nature_mts',
   'wiley',
   'ieee_rex',
   'mdpi',
@@ -30,6 +36,14 @@ const SPA_LIVE_TAB_PORTALS = new Set([
 ]);
 
 let syncInProgress = false;
+const activeMtsQueries = new Set();
+const MTS_TAB_FALLBACK = new Set([
+  ERROR_CODES.AUTH_EXPIRED, ERROR_CODES.NETWORK_ERROR, ERROR_CODES.TIMEOUT, ERROR_CODES.PORTAL_REDIRECT,
+]);
+
+export function isMtsQueryActive(siteUrl) {
+  return activeMtsQueries.has(siteUrl);
+}
 
 export async function refreshExtensionBadge(repo = defaultRepository) {
   if (typeof chrome === 'undefined' || !chrome.action) return;
@@ -70,7 +84,7 @@ async function notifyHumanChallenge(account, prefs) {
     type: 'basic',
     iconUrl: chrome.runtime.getURL('assets/brand/icon-128.png'),
     title: t('notifChallengeTitle'),
-    message: `${account.label || account.portalId} requires CAPTCHA or 2FA verification in the opened browser window.`,
+    message: `${account.label || account.portalId} requires verification in the journal tab.`,
     priority: 2,
   });
 }
@@ -80,12 +94,28 @@ async function notifyHumanChallenge(account, prefs) {
  * renewal if credentials exist and have not been rejected.
  */
 export async function syncSingleAccount(account, options = {}) {
+  if (account.portalId !== 'nature_mts') return syncAccount(account, options);
+  if (isMtsQueryActive(account.siteUrl)) {
+    return { ok: false, skipped: true, error: '该期刊正在查询，请稍候。' };
+  }
+  activeMtsQueries.add(account.siteUrl);
+  try {
+    return await syncAccount(account, options);
+  } finally {
+    activeMtsQueries.delete(account.siteUrl);
+  }
+}
+
+async function syncAccount(account, options) {
   const repo = options.repo || defaultRepository;
   const cipher = options.cipher || defaultCipherBox;
   const prefs = await repo.getPreferences();
+  const isMts = account.portalId === 'nature_mts';
+  const isAuthorPage = account.portalId === 'arxiv' || account.portalId === 'biorxiv';
+  const autoMts = isMts && account.hasSecret && account.authMode === 'credentials';
 
-  if (account.credentialRejected && !options.force) {
-    return { ok: false, skipped: true, reason: 'Credentials rejected; awaiting user update.' };
+  if (account.credentialRejected && (isMts || !options.force)) {
+    return { ok: false, skipped: true, error: '自动登录已暂停，请先更新登录信息。', reason: 'Credentials rejected; awaiting user update.' };
   }
 
   // Respect ScholarOne active session cooldown unless explicitly forced
@@ -110,8 +140,8 @@ export async function syncSingleAccount(account, options = {}) {
     // or when fetch() fails/returns 0 on a session portal, hydrate via real browser tab!
     const shouldTryLiveTab = SPA_LIVE_TAB_PORTALS.has(account.portalId)
       && typeof chrome !== 'undefined'
-      && chrome.windows?.create
-      && (records.length === 0 || (fetchError instanceof PortalTransportError && [ERROR_CODES.NETWORK_ERROR, ERROR_CODES.AUTH_EXPIRED].includes(fetchError.code)))
+      && (isMts || isAuthorPage ? chrome.tabs?.query : chrome.windows?.create)
+      && (!records.length || (isMts && records.some((m) => m.statusIsFallback || !m.statusDate || m.title === m.manuscriptId)))
       && !(fetchError instanceof PortalTransportError && fetchError.code === ERROR_CODES.PARSE_ERROR);
 
     if (shouldTryLiveTab) {
@@ -122,28 +152,47 @@ export async function syncSingleAccount(account, options = {}) {
         urls: liveUrls,
       });
       if (live.manuscripts.length > 0) {
-        records = live.manuscripts;
+        if (isMts && records.length) {
+          const ids = new Set(records.map((m) => m.manuscriptId.toUpperCase()));
+          records = mergeMtsPages([...records, ...live.manuscripts.filter((m) => ids.has(m.manuscriptId.toUpperCase()))]);
+        } else {
+          records = live.manuscripts;
+        }
         fetchError = null;
       } else if (live.explicitEmpty) {
         records = [];
         fetchError = null;
-      } else if (fetchError) {
-        throw fetchError;
       }
-    } else if (fetchError) {
-      throw fetchError;
     }
+
+    // eJP can keep its session in the current document. Read the author list
+    // in that same tab before closing it, without storing its session URL.
+    let mtsResult;
+    // A failed background GET does not say anything about the password. The
+    // browser can still load the journal and check the form before unlocking it.
+    // Do not retry HTTP errors, challenges, or rate limits as a login attempt.
+    if (autoMts && !records.length && globalThis.chrome?.tabs?.create && globalThis.chrome?.scripting?.executeScript
+        && (!fetchError || (MTS_TAB_FALLBACK.has(fetchError.code) && !fetchError.details?.status))) {
+      mtsResult = await readMtsWithLogin(account, cipher, (acct) => notifyHumanChallenge(acct, prefs));
+      records = mtsResult.records;
+      fetchError = null;
+    }
+    if (fetchError) throw fetchError;
 
     const merged = await repo.mergeObservedManuscripts(account.portalId, records);
     const zeroNotice = records.length === 0
-      ? '已连接但未在当前页面识别到稿件：请确认已在浏览器登录该账号，并可在投稿列表页点工具栏图标一键捕获。'
+      ? isAuthorPage ? '请登录并打开作者中心的投稿列表后重试 / Open your signed-in submissions list and try again.'
+        : mtsResult ? '已登录该期刊，当前没有在投稿件。' : isMts
+        ? '请在该刊官网登录后打开 Author Tasks → Live Manuscripts，或进入稿件详情页。'
+        : '已连接但未在当前页面识别到稿件：请确认已在浏览器登录该账号，并可在投稿列表页点工具栏图标一键捕获。'
       : null;
 
     await repo.upsertPortalAccount({
       ...account,
+      catalogPending: Boolean(account.catalogPending && !records.length && !mtsResult),
       lastCheckedAt: Date.now(),
       lastSyncedCount: records.length,
-      lastError: zeroNotice,
+      lastError: mtsResult ? null : zeroNotice,
       credentialRejected: false,
     });
     await notifyStatusEvents(merged.changeEvents, prefs);
@@ -154,14 +203,15 @@ export async function syncSingleAccount(account, options = {}) {
       count: records.length,
       changes: merged.changeEvents.length,
       notice: zeroNotice,
+      ...(autoMts ? { loginSubmitted: Boolean(mtsResult?.submitted), confirmedEmpty: Boolean(mtsResult && !records.length) } : {}),
     };
   } catch (err) {
     // Attempt automatic minimized-window login if session expired and we hold encrypted credentials
-    if (err instanceof PortalTransportError && err.code === ERROR_CODES.AUTH_EXPIRED && account.hasSecret) {
+    if (!isMts && !isAuthorPage && err instanceof PortalTransportError && err.code === ERROR_CODES.AUTH_EXPIRED && account.hasSecret) {
       const secret = await cipher.getSecret(`acct:${account.id}`);
       const meta = getPortalMeta(account.portalId);
       const loginUrl = account.siteUrl || meta?.defaultLoginUrl;
-      if (secret?.username && secret?.password && loginUrl) {
+      if (secret?.username && secret?.password && !secret.siteUrl && loginUrl) {
         try {
           await repo.appendSyncLog('info', account.portalId, `Session expired for ${account.label}; attempting minimized-window sign-in.`);
           await renewPortalSessionInWindow({
@@ -199,6 +249,8 @@ export async function syncSingleAccount(account, options = {}) {
 
     await repo.upsertPortalAccount({
       ...account,
+      credentialRejected: account.credentialRejected || (autoMts && err.code === ERROR_CODES.INVALID_CREDENTIALS),
+      catalogPending: account.catalogPending || (autoMts && err.code === ERROR_CODES.HUMAN_CHALLENGE),
       lastCheckedAt: Date.now(),
       lastError: err?.message || 'Sync error',
     });
@@ -296,7 +348,9 @@ export async function runFullSync(options = {}) {
       repo.getCustomWatches(),
     ]);
 
-    for (const account of accounts.filter((a) => a.enabled)) {
+    summary.accountsSynced += await scanOpenJournalSites(repo, accounts, options);
+    for (const account of accounts.filter((a) => a.enabled && !a.catalogPending)) {
+      if (needsScholarOneJournal(account.siteUrl, account.portalId)) continue;
       const res = await syncSingleAccount(account, options);
       summary.accountsSynced += 1;
       if (res.changes) summary.totalChanges += res.changes;
@@ -311,6 +365,7 @@ export async function runFullSync(options = {}) {
     }
 
     for (const watch of watches.filter((w) => w.enabled && w.hasHostPermission)) {
+      if (needsScholarOneJournal(watch.url)) continue;
       const res = await syncSingleCustomWatch(watch, options);
       summary.watchesSynced += 1;
       if (res.changes) summary.totalChanges += res.changes;

@@ -1,11 +1,12 @@
 /**
- * Accept paper — Manifest V3 Service Worker entrypoint.
+ * Paper Accept — Manifest V3 Service Worker entrypoint.
  * Coordinates periodic polling alarms, encrypted vault access, publisher sync,
  * AI venue recommendation calls, guidelines resolution, and backup import/export.
  */
 
-import { ALARM_NAMES, STORAGE_KEYS } from '../core/schema.js';
+import { ALARM_NAMES, STORAGE_KEYS, makeId } from '../core/schema.js';
 import { defaultRepository } from '../core/paper-repository.js';
+import { needsScholarOneJournal, scholarOneTarget, SCHOLARONE_SITE_REQUIRED } from '../core/scholarone-url.js';
 import { defaultCipherBox } from '../core/cipher-box.js';
 import { openEncryptedArchive, sealEncryptedArchive } from '../core/archive-codec.js';
 import { testLlmConnection } from '../advisor/llm-gateway.js';
@@ -18,7 +19,12 @@ import {
 } from '../advisor/guidelines-resolver.js';
 import { extractElsevierUuid } from '../connectors/elsevier-hub.js';
 import { detectPortalFromUrl } from '../connectors/registry.js';
+import { authorPortal, parseAuthorTables, parsePreprint, PREPRINT_SITES } from '../connectors/preprints.js';
+import { accountSiteKey } from '../connectors/journal-sites.js';
+import { natureMtsLoginSite, natureMtsSite, parseMtsTables } from '../connectors/nature-mts.js';
+import { addAllJournalSites } from './journal-enrollment.js';
 import {
+  isMtsQueryActive,
   refreshExtensionBadge,
   runFullSync,
   syncSingleAccount,
@@ -26,16 +32,26 @@ import {
   syncSingleDirectTracker,
 } from './sync-orchestrator.js';
 
-async function reschedulePollingAlarm() {
-  const prefs = await defaultRepository.getPreferences();
-  await chrome.alarms.clear(ALARM_NAMES.PERIODIC_SYNC);
-  const hours = Number(prefs.pollIntervalHours);
-  if (hours > 0) {
-    chrome.alarms.create(ALARM_NAMES.PERIODIC_SYNC, {
-      delayInMinutes: Math.max(15, Math.round(hours * 60)),
-      periodInMinutes: Math.max(30, Math.round(hours * 60)),
-    });
+// Persist the next due time across browser restarts, even before the first
+// sync. One overdue alarm catches up once, regardless of how long Chrome slept.
+async function reschedulePollingAlarm({ reset = false, tick = false } = {}) {
+  const [prefs, state] = await Promise.all([defaultRepository.getPreferences(), defaultRepository.getSyncState()]);
+  const minutes = Math.round(Number(prefs.pollIntervalHours) * 60);
+  if (!(minutes > 0)) {
+    await chrome.alarms.clear(ALARM_NAMES.PERIODIC_SYNC);
+    if (state.nextPollAt) await defaultRepository.setGlobalSyncState({ nextPollAt: null });
+    return;
   }
+  const now = Date.now();
+  const interval = minutes * 60000;
+  const due = state.nextPollAt || (state.lastGlobalSyncAt && state.lastGlobalSyncAt + interval);
+  const shouldRun = tick && (!due || due <= now);
+  const nextPollAt = reset || shouldRun || !due || due > now + interval ? now + interval : due;
+  if (state.nextPollAt !== nextPollAt) await defaultRepository.setGlobalSyncState({ nextPollAt });
+  await chrome.alarms.create(ALARM_NAMES.PERIODIC_SYNC, {
+    when: Math.max(now + 1000, nextPollAt), periodInMinutes: minutes,
+  });
+  if (shouldRun) await runFullSync();
 }
 
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -50,15 +66,11 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 chrome.runtime.onStartup.addListener(async () => {
   await reschedulePollingAlarm();
   await refreshExtensionBadge();
-  // Catch up shortly after browser startup
-  setTimeout(() => {
-    runFullSync().catch(() => {});
-  }, 8000);
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_NAMES.PERIODIC_SYNC) {
-    runFullSync().catch(() => {});
+    return reschedulePollingAlarm({ tick: true }).catch(() => {});
   }
 });
 
@@ -75,11 +87,64 @@ async function getActiveLlmCredentials(profileId = null) {
   return { profile, apiKey: secret?.apiKey || '' };
 }
 
+let journalEnrollment;
+
+// Only the extension's own account form may opt in or replace an MTS login.
+// No MTS credentials are captured from normal browsing or returned to the UI.
+async function saveMtsAccount(msg, sender, existing) {
+  const input = msg.account;
+  const site = natureMtsSite(input.siteUrl);
+  if (!site || (input.id && input.id !== existing?.id)) return { ok: false, error: '请核对期刊网址。' };
+  if (!sender?.url || sender.url.split('#')[0] !== chrome.runtime.getURL('pages/workspace.html')) {
+    return { ok: false, error: '请在插件的「平台与账号」中设置登录。' };
+  }
+  if (isMtsQueryActive(site.siteUrl)) return { ok: false, error: '该期刊正在查询，请稍后修改。' };
+  const automatic = input.authMode === 'credentials';
+  const id = existing?.id || makeId('acct');
+  if (automatic) {
+    if (!natureMtsLoginSite(site.siteUrl)) return { ok: false, error: '该站点仅支持复用浏览器登录状态。' };
+    const username = String(input.username || '').trim();
+    if (!username || typeof msg.password !== 'string' || !msg.password) {
+      return { ok: false, error: '请填写该期刊的登录名和密码。' };
+    }
+    await defaultCipherBox.putSecret('acct:' + id, { username, password: msg.password, siteUrl: site.siteUrl });
+  } else {
+    if (msg.password || (existing?.hasSecret && !msg.forgetLogin)) {
+      return { ok: false, error: '如需停用自动登录，请在该期刊的登录设置里选择「忘记密码并停用」。' };
+    }
+    if (existing?.hasSecret) await defaultCipherBox.deleteSecret('acct:' + id);
+  }
+  const saved = await defaultRepository.upsertPortalAccount({
+    ...existing, id, portalId: 'nature_mts', siteUrl: site.siteUrl, username: '',
+    label: input.label || existing?.label || site.journal,
+    authMode: automatic ? 'credentials' : 'session', hasSecret: automatic, credentialRejected: false,
+    enabled: true, catalogPending: Boolean(msg.forgetLogin && !existing?.lastSyncedCount), lastError: null,
+  });
+  const syncResult = msg.verifyNow ? await syncSingleAccount(saved, { force: true }) : null;
+  return { ok: true, account: saved, syncResult };
+}
+
 async function handleMessage(msg, sender) {
   switch (msg?.type) {
+    case 'AP_ADD_ALL_JOURNALS': {
+      journalEnrollment ??= addAllJournalSites(defaultRepository).finally(() => { journalEnrollment = null; });
+      return journalEnrollment;
+    }
+
+    case 'AP_PARSE_PREPRINT_TABLES': {
+      const kind = authorPortal(sender?.url || sender?.tab?.url);
+      return { ok: true, manuscripts: kind ? parseAuthorTables(kind, msg.tables) : [] };
+    }
+
+    case 'AP_PARSE_MTS_TABLES': {
+      const manuscripts = parseMtsTables(msg.tables, sender?.url || sender?.tab?.url, msg.live);
+      return { ok: true, manuscripts };
+    }
+
     case 'AP_GET_BOOTSTRAP_STATE': {
+      // Reading legacy manuscripts can also remove their spurious unread alerts.
+      const manuscripts = await defaultRepository.getManuscripts();
       const [
-        manuscripts,
         accounts,
         directTrackers,
         customWatches,
@@ -91,7 +156,6 @@ async function handleMessage(msg, sender) {
         unreadChanges,
         syncLogs,
       ] = await Promise.all([
-        defaultRepository.getManuscripts(),
         defaultRepository.getPortalAccounts(),
         defaultRepository.getDirectTrackers(),
         defaultRepository.getCustomWatches(),
@@ -155,7 +219,7 @@ async function handleMessage(msg, sender) {
     case 'AP_SAVE_PREFERENCES': {
       const next = await defaultRepository.savePreferences(msg.patch || {});
       if ('pollIntervalHours' in (msg.patch || {})) {
-        await reschedulePollingAlarm();
+        await reschedulePollingAlarm({ reset: true });
       }
       return { ok: true, preferences: next };
     }
@@ -177,8 +241,24 @@ async function handleMessage(msg, sender) {
 
     case 'AP_SAVE_PORTAL_ACCOUNT': {
       const { account, password } = msg;
+      const preprint = PREPRINT_SITES[account.portalId];
+      if (preprint) {
+        if (password) return { ok: false, error: 'Use the author dashboard to sign in.' };
+        Object.assign(account, { siteUrl: preprint.dashboard, authMode: 'session', username: '', hasSecret: false });
+      }
+      if (needsScholarOneJournal(account.siteUrl, account.portalId)) {
+        return { ok: false, error: SCHOLARONE_SITE_REQUIRED };
+      }
+      if (account.portalId === 'scholarone') account.siteUrl = scholarOneTarget(account.siteUrl).siteUrl;
+      const key = accountSiteKey(account.portalId, account.siteUrl);
+      const existing = key && (await defaultRepository.getPortalAccounts()).find((a) =>
+        (a.catalogPending || preprint || account.portalId === 'nature_mts') && accountSiteKey(a.portalId, a.siteUrl) === key);
+      if (account.portalId === 'nature_mts') {
+        return saveMtsAccount(msg, sender, existing);
+      }
       const saved = await defaultRepository.upsertPortalAccount({
         ...account,
+        id: account.id || existing?.id,
         hasSecret: Boolean(password) || Boolean(account.hasSecret),
         credentialRejected: false,
       });
@@ -196,13 +276,21 @@ async function handleMessage(msg, sender) {
     }
 
     case 'AP_DELETE_PORTAL_ACCOUNT': {
+      const current = (await defaultRepository.getPortalAccounts()).find((a) => a.id === msg.accountId);
+      if (current?.portalId === 'nature_mts' && isMtsQueryActive(current.siteUrl)) {
+        return { ok: false, error: '该期刊正在查询，请稍后删除。' };
+      }
       await defaultRepository.removePortalAccount(msg.accountId);
       await defaultCipherBox.deleteSecret(`acct:${msg.accountId}`);
       return { ok: true };
     }
 
     case 'AP_SAVE_DIRECT_TRACKER': {
-      const input = msg.tracker || {};
+      let input = msg.tracker || {};
+      if (input.kind === 'preprint' || PREPRINT_SITES[input.kind]) {
+        input = parsePreprint(input.token);
+        if (!input) return { ok: false, code: 'INVALID_PREPRINT', error: 'Invalid arXiv ID or bioRxiv DOI.' };
+      }
       const token = input.kind === 'elsevier'
         ? (extractElsevierUuid(input.token || input.sourceUrl) || input.token)
         : input.token;
@@ -220,6 +308,7 @@ async function handleMessage(msg, sender) {
     }
 
     case 'AP_SAVE_CUSTOM_WATCH': {
+      if (needsScholarOneJournal(msg.watch?.url)) return { ok: false, error: SCHOLARONE_SITE_REQUIRED };
       const saved = await defaultRepository.upsertCustomWatch(msg.watch);
       let syncResult = null;
       if (msg.initialManuscripts?.length) {
@@ -236,36 +325,9 @@ async function handleMessage(msg, sender) {
       return { ok: true };
     }
 
-    case 'AP_CAPTURE_LOGIN_OBSERVED': {
-      const prefs = await defaultRepository.getPreferences();
-      if (!prefs.captureLoginsEnabled) return { ok: true, ignored: true };
-      const portal = detectPortalFromUrl(msg.url || sender?.tab?.url || '');
-      if (!portal || !msg.username || !msg.password) return { ok: false };
-
-      const accounts = await defaultRepository.getPortalAccounts();
-      const existing = accounts.find(
-        (a) => a.portalId === portal.id && a.username === msg.username && (!portal.needsSiteUrl || a.siteUrl === msg.siteUrl)
-      );
-      const saved = await defaultRepository.upsertPortalAccount({
-        id: existing?.id,
-        portalId: portal.id,
-        label: existing?.label || `${portal.name} (${msg.username})`,
-        username: msg.username,
-        siteUrl: msg.siteUrl || msg.url,
-        authMode: 'credentials',
-        hasSecret: true,
-        credentialRejected: false,
-      });
-      await defaultCipherBox.putSecret(`acct:${saved.id}`, {
-        username: msg.username,
-        password: msg.password,
-      });
-      await defaultRepository.appendSyncLog('info', portal.id, `Captured encrypted login for ${saved.label}.`);
-      return { ok: true, accountId: saved.id };
-    }
-
     case 'AP_CAPTURE_PAGE_MANUSCRIPTS': {
       const portalId = msg.portalId || 'web';
+      if (needsScholarOneJournal(msg.pageUrl, portalId)) return { ok: true, ignored: true, count: 0 };
       const records = Array.isArray(msg.manuscripts) ? msg.manuscripts : [];
       if (!records.length) return { ok: true, count: 0 };
 
@@ -278,12 +340,18 @@ async function handleMessage(msg, sender) {
         const meta = detectPortalFromUrl(msg.pageUrl);
         if (meta && meta.category === 'account') {
           const accounts = await defaultRepository.getPortalAccounts();
-          const hasMatch = accounts.some((a) => a.portalId === meta.id && (!meta.needsSiteUrl || a.siteUrl === msg.pageUrl));
-          if (!hasMatch) {
+          const key = accountSiteKey(meta.id, msg.pageUrl);
+          const match = accounts.find((a) => accountSiteKey(a.portalId, a.siteUrl) === key);
+          if (match?.catalogPending) {
+            await defaultRepository.upsertPortalAccount({
+              ...match, catalogPending: false, lastCheckedAt: Date.now(), lastSyncedCount: records.length, lastError: null,
+            });
+          } else if (!match && key) {
+            const mts = natureMtsSite(msg.pageUrl);
             await defaultRepository.upsertPortalAccount({
               portalId: meta.id,
-              label: msg.pageTitle || meta.name,
-              siteUrl: msg.pageUrl,
+              label: mts?.journal || PREPRINT_SITES[meta.id]?.name || msg.pageTitle || meta.name,
+              siteUrl: mts?.siteUrl || PREPRINT_SITES[meta.id]?.dashboard || scholarOneTarget(msg.pageUrl)?.siteUrl || msg.pageUrl,
               authMode: 'session',
               hasSecret: false,
             });
@@ -466,10 +534,3 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
   return true;
 });
-
-// Expose developer debug handle in service worker console
-globalThis.acceptPaperHub = {
-  runFullSync,
-  repo: defaultRepository,
-  cipher: defaultCipherBox,
-};

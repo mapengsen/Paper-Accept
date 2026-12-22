@@ -1,5 +1,5 @@
 /**
- * Accept paper — Society & Conference submission connectors:
+ * Paper Accept — Society & Conference submission connectors:
  *  - SIAM (`*.siam.org`, e.g., SIMAX, SISC, SINUM)
  *  - AGU GEMS (`*.msubmit.net`, e.g., AGU Advances, JGR)
  *  - TCCT CMS (`cms.amss.ac.cn`, CCC / CCDC)

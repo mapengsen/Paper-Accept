@@ -1,10 +1,11 @@
 /**
- * Accept paper — Tab 1: Manuscript Tracking Dashboard.
+ * Paper Accept — Tab 1: Manuscript Tracking Dashboard.
  */
 
 import { EDITORIAL_STAGES, STAGE_ORDER, TERMINAL_STAGES } from '../core/schema.js';
-import { daysElapsedSince } from '../core/stage-classifier.js';
+import { daysElapsedSince, normalizeDateIso } from '../core/stage-classifier.js';
 import { renderManuscriptsCsv, renderManuscriptsMarkdown } from '../core/archive-codec.js';
+import { addJournalsButton, bindAddJournals } from './journal-enrollment.js';
 import {
   closeModal,
   downloadTextFile,
@@ -16,7 +17,7 @@ import {
 } from './ui-kit.js';
 
 let searchQuery = '';
-const expandedIds = new Set();
+const collapsedIds = new Set();
 
 export function renderDashboardTab(stage, ctx) {
   const { t, lang } = ctx.i18n;
@@ -44,7 +45,7 @@ export function renderDashboardTab(stage, ctx) {
     ${ctx.isWelcome ? `
       <div class="banner banner-info">
         <div>
-          <strong>🎉 ${isZh ? '欢迎使用 Accept paper！' : 'Welcome to Accept paper!'}</strong>
+          <strong>🎉 ${isZh ? '欢迎使用 Paper Accept！' : 'Welcome to Paper Accept!'}</strong>
           <div style="margin-top:2px;color:var(--text-secondary);">
             ${isZh
               ? '第 1 步：前往「平台与账号」连接投稿系统，或在投稿网站点扩展图标；第 2 步：前往「设置与 API」填入大模型 API，即可开启 AI 智能选刊与投稿要求直达。'
@@ -65,6 +66,7 @@ export function renderDashboardTab(stage, ctx) {
       </div>
       <div class="actions-row">
         <button type="button" class="btn btn-primary" id="dash-sync-all">↻ ${escapeHtml(t('refreshAll'))}</button>
+        ${addJournalsButton(isZh)}
         <button type="button" class="btn" id="dash-add-manual">+ ${escapeHtml(t('addManual'))}</button>
         <button type="button" class="btn" id="dash-export-md">${escapeHtml(t('exportMd'))}</button>
         <button type="button" class="btn" id="dash-export-csv">${escapeHtml(t('exportCsv'))}</button>
@@ -131,6 +133,7 @@ export function renderDashboardTab(stage, ctx) {
     </div>
   `;
 
+  bindAddJournals(stage, ctx);
   stage.querySelector('#welcome-go-portals')?.addEventListener('click', () => {
     ctx.isWelcome = false;
     ctx.navigate('portals');
@@ -168,13 +171,13 @@ export function renderDashboardTab(stage, ctx) {
 
   stage.querySelector('#dash-export-md')?.addEventListener('click', () => {
     const md = renderManuscriptsMarkdown(allPapers, lang);
-    downloadTextFile(`accept-paper-manuscripts-${new Date().toISOString().slice(0, 10)}.md`, md, 'text/markdown;charset=utf-8');
+    downloadTextFile(`paper-accept-manuscripts-${new Date().toISOString().slice(0, 10)}.md`, md, 'text/markdown;charset=utf-8');
     showToast(isZh ? '已导出 Markdown 报告' : 'Exported Markdown report');
   });
 
   stage.querySelector('#dash-export-csv')?.addEventListener('click', () => {
     const csv = renderManuscriptsCsv(allPapers);
-    downloadTextFile(`accept-paper-manuscripts-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8');
+    downloadTextFile(`paper-accept-manuscripts-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8');
     showToast(isZh ? '已导出 CSV 表格' : 'Exported CSV table');
   });
 
@@ -201,8 +204,8 @@ export function renderDashboardTab(stage, ctx) {
   stage.querySelectorAll('[data-toggle-id]').forEach((el) => {
     el.addEventListener('click', () => {
       const id = el.dataset.toggleId;
-      if (expandedIds.has(id)) expandedIds.delete(id);
-      else expandedIds.add(id);
+      if (collapsedIds.has(id)) collapsedIds.delete(id);
+      else collapsedIds.add(id);
       renderDashboardTab(stage, ctx);
     });
   });
@@ -255,20 +258,36 @@ export function renderDashboardTab(stage, ctx) {
   });
 }
 
+function renderTimeline(events, t) {
+  return (events || []).slice().reverse().map((ev) => `
+    <div class="timeline-item">
+      <span class="timeline-date">${escapeHtml(ev.date || normalizeDateIso(ev.at) || '—')}</span>
+      ${renderStagePill(ev.stage, t)}
+      <span>${escapeHtml(ev.rawStatus)}</span>
+    </div>
+  `).join('');
+}
+
 function renderPaperRow(m, t, isZh) {
-  const expanded = expandedIds.has(m.id);
-  const days = daysElapsedSince(m.statusDate || m.lastChangedAt);
+  const expanded = !collapsedIds.has(m.id);
+  const mts = m.portalId === 'nature_mts';
+  const publicPreprint = m.stage === 'preprint';
+  const awaitingStatus = mts && m.rawStatus === 'Live Manuscripts';
+  const days = mts ? daysElapsedSince(awaitingStatus ? null : m.statusDate) : daysElapsedSince(m.statusDate || m.lastChangedAt);
+  const title = mts && m.title === m.manuscriptId
+    ? m.manuscriptId + (isZh ? ' · 题目待获取' : ' · Title unavailable') : m.title;
   const c = m.reviewCounters;
 
   return `
     <div class="paper-row">
       <div class="paper-top">
         <div style="min-width:0;">
-          <div class="paper-title" data-toggle-id="${escapeHtml(m.id)}">
-            ${expanded ? '▾' : '▸'} ${escapeHtml(m.title)}
-          </div>
+          <button type="button" class="paper-title" data-toggle-id="${escapeHtml(m.id)}" aria-expanded="${expanded}">
+            ${expanded ? '▾' : '▸'} ${escapeHtml(title)}
+          </button>
           <div class="paper-status-raw">
             <strong>${escapeHtml(m.rawStatus)}</strong>
+            ${awaitingStatus ? ` · <a href="https://researcher.nature.com/your-submissions" target="_blank" rel="noopener noreferrer">${isZh ? '在 Researcher Home 查看详细状态' : 'Check status in Researcher Home'} ↗</a>` : ''}
             ${c ? `
               <span class="chip" style="margin-left:6px;">
                 ${isZh ? '审稿进度' : 'Reviews'}:
@@ -280,9 +299,10 @@ function renderPaperRow(m, t, isZh) {
             ${m.manuscriptId ? `<span class="chip mono">${escapeHtml(m.manuscriptId)}</span>` : ''}
             ${m.publisher ? `<span class="chip">${escapeHtml(m.publisher)}</span>` : ''}
             ${m.submittedDate ? `<span>${escapeHtml(t('submittedOn', { date: m.submittedDate }))}</span>` : ''}
-            ${m.statusDate ? `<span>· ${escapeHtml(t('updatedOn', { date: m.statusDate }))}</span>` : ''}
+            ${mts && !m.submittedDate && Number.isInteger(m.mtsDays) ? `<span>· ${isZh ? '官网显示 ' + m.mtsDays + ' 天' : m.mtsDays + ' days on MTS'}</span>` : ''}
+            ${!awaitingStatus && m.statusDate ? `<span>· ${escapeHtml(mts ? (isZh ? '本阶段始于 ' : 'Stage started ') + m.statusDate : t('updatedOn', { date: m.statusDate }))}</span>` : ''}
             ${days !== null ? `<span>· ${escapeHtml(t('daysInStage', { days }))}</span>` : ''}
-            ${m.revisionRound > 0 ? `<span class="chip">R${m.revisionRound}</span>` : ''}
+            ${m.revisionRound > 0 && !publicPreprint ? `<span class="chip">R${m.revisionRound}</span>` : ''}
           </div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0;">
@@ -290,7 +310,7 @@ function renderPaperRow(m, t, isZh) {
           <div class="actions-row">
             <button type="button" class="btn btn-sm btn-ai-soft" data-ai-retarget="${escapeHtml(m.id)}">✨ ${escapeHtml(t('aiRetargetBtn'))}</button>
             <button type="button" class="btn btn-sm" data-edit-paper="${escapeHtml(m.id)}">${escapeHtml(t('editNotesBtn'))}</button>
-            ${m.detailUrl ? `<a class="btn btn-sm" href="${escapeHtml(m.detailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('openPortalBtn'))} ↗</a>` : ''}
+            ${m.detailUrl ? `<a class="btn btn-sm" href="${escapeHtml(m.detailUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(publicPreprint ? (isZh ? '查看预印本' : 'View preprint') : t('openPortalBtn'))} ↗</a>` : ''}
             <button type="button" class="btn btn-sm btn-danger" data-delete-paper="${escapeHtml(m.id)}" title="${escapeHtml(t('deleteBtn'))}">🗑</button>
           </div>
         </div>
@@ -299,7 +319,7 @@ function renderPaperRow(m, t, isZh) {
       ${expanded ? `
         <div class="timeline">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="font-size:12.5px;">${escapeHtml(t('timelineTitle'))}</strong>
+            <strong style="font-size:12.5px;">${escapeHtml(publicPreprint && m.portalHistory?.length ? (isZh ? '版本历史' : 'Version history') : t('timelineTitle'))}</strong>
             <div class="actions-row">
               <button type="button" class="btn btn-sm" data-find-guide="${escapeHtml(m.journal)}">📖 ${escapeHtml(t('findGuidelinesBtn'))}</button>
               <button type="button" class="btn btn-sm" data-archive-paper="${escapeHtml(m.id)}">${escapeHtml(m.archived ? t('unarchiveBtn') : t('archiveBtn'))}</button>
@@ -307,13 +327,13 @@ function renderPaperRow(m, t, isZh) {
             </div>
           </div>
           ${m.notes ? `<div style="font-size:12.5px;margin-bottom:8px;color:var(--text-secondary);">📝 ${escapeHtml(m.notes)}</div>` : ''}
-          ${(m.history || []).slice().reverse().map((ev) => `
-            <div class="timeline-item">
-              <span class="timeline-date">${escapeHtml(ev.date || new Date(ev.at).toISOString().slice(0, 10))}</span>
-              ${renderStagePill(ev.stage, t)}
-              <span>${escapeHtml(ev.rawStatus)}</span>
-            </div>
-          `).join('')}
+          ${m.portalHistory?.length ? `
+            ${renderTimeline(m.portalHistory, t)}
+            <details>
+              <summary>${isZh ? '本地追踪记录' : 'Local tracking history'}</summary>
+              ${renderTimeline(m.history, t)}
+            </details>
+          ` : renderTimeline(m.history, t)}
         </div>
       ` : ''}
     </div>

@@ -1,5 +1,5 @@
 /**
- * Accept paper — Page inspector content script.
+ * Paper Accept — Page inspector content script.
  * Runs read-only inspection of the live tab DOM to detect submitted manuscripts
  * across classic table-based systems (ScholarOne, Editorial Manager, MDPI,
  * PaperCept, OJS) and modern SPA portals (Springer Nature Research Hub / SNAPP,
@@ -7,8 +7,8 @@
  */
 
 (() => {
-  if (globalThis.__apPageInspectorLoaded) return;
-  globalThis.__apPageInspectorLoaded = true;
+  if (globalThis.__apPageInspectorLoaded === chrome.runtime) return;
+  globalThis.__apPageInspectorLoaded = chrome.runtime;
 
   const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -236,186 +236,94 @@
     return anyMatch ? cleanText(anyMatch[0]) : 'Submitted';
   }
 
-  /**
-   * Dedicated surgical extractor for Springer Nature Author Dashboard
-   * (`researcher.nature.com/your-submissions`) and SNAPP detail pages
-   * (`submission.springernature.com/submission-details/<uuid>`).
-   */
-  function inspectSpringerNaturePage() {
-    const host = location.hostname.toLowerCase();
-    if (!host.includes('springernature.com') && !host.includes('nature.com')) return null;
+  function snappLinkId(link) {
+    // A survey URL may contain the complete submission URL as a parameter.
+    if (link.protocol !== 'https:' || !/^(?:submission\.springernature\.com|researcher\.nature\.com|track\.springernature\.com)$/i.test(link.hostname)) return '';
+    const id = link.pathname.match(/^\/(?:submission-details|submit-revision|submissions?)\/([^/]+)(?:\/|$)/i)?.[1];
+    return id?.length === 36 && UUID_RE.test(id) ? id.toLowerCase() : '';
+  }
 
-    const mainRoot = document.querySelector('main') || document.body;
-    if (!mainRoot) return [];
+  function isSnappTitle(text) {
+    return !isInvalidTitleCandidate(text)
+      && !/^(?:track your submissions?|view submission details\b.*|your submission|submission progress|progress so far of your submission|you have an editor assessing your submission|need help\??|with editor|technical check|under review|peer review)$/i.test(text);
+  }
 
-    // Case A: Single submission detail page (/submission-details/<uuid>)
-    const pageUuid = location.href.match(UUID_RE)?.[0] || '';
-    if (pageUuid && /submission-details|submit-revision|submissions\//i.test(location.pathname)) {
-      const lines = getVisibleLines(mainRoot);
-      const kv = extractCardKeyValues(mainRoot, lines);
-      const h1 = cleanText(mainRoot.querySelector('h1')?.textContent || '');
-      const h2 = cleanText(mainRoot.querySelector('h2')?.textContent || '');
-      const title = kv['manuscript title'] || kv['article title'] || kv.title
-        || (!isInvalidTitleCandidate(h1) ? h1 : '')
-        || (!isInvalidTitleCandidate(h2) ? h2 : '')
-        || `Springer Nature Submission (${pageUuid.slice(0, 8)})`;
-      const journal = kv.journal || kv['submitted to'] || kv.publication || 'Springer Nature';
-      const rawStatus = extractActiveStatusFromCard(mainRoot, lines, kv);
-      const submittedDate = kv['submitted on'] || kv['date submitted'] || kv.submitted || lines.join(' ').match(DATE_TEXT_RE)?.[0] || '';
+  function readSnappCard(card, id, url, isDetail) {
+    const lines = getVisibleLines(card);
+    const kv = extractCardKeyValues(card, lines);
+    // The dashboard itself is a list. Only exclude headings in the stepper,
+    // not the manuscript heading nested in the outer <li>.
+    const headings = Array.from(card.querySelectorAll(
+      'h1, h2, h3, h4, h5, h6, [data-testid*="title" i], [class*="title" i], a[href]'
+    )).filter((el) => !isInsideNoise(el) && !el.closest('#progress-dropdown, [aria-current="step"]')
+      && (el.tagName !== 'A' || snappLinkId(el) === id));
+    const title = [kv['manuscript title'], kv['article title'], kv.title,
+      ...headings.map((el) => cleanText(el.textContent))].find(isSnappTitle);
+    if (!title) return null;
 
-      return [
-        {
-          portalId: 'springer_snapp',
-          publisher: 'Springer Nature',
-          manuscriptId: kv['submission id'] || kv['manuscript id'] || pageUuid,
-          title,
-          journal,
-          rawStatus,
-          submittedDate,
-          detailUrl: location.href,
-          portalUrl: 'https://researcher.nature.com/your-submissions',
-        },
-      ];
-    }
+    // In the unlabelled metadata list the journal immediately precedes
+    // "<uuid> | v.1.1". The corresponding author comes before the journal.
+    const items = Array.from(card.querySelectorAll('li')).filter((li) => !li.querySelector('li') && !isInsideNoise(li));
+    const idItem = items.find((li) => li.textContent.toLowerCase().includes(id));
+    const prior = cleanText(idItem?.previousElementSibling?.textContent);
+    const journal = kv.journal || kv['submitted to'] || kv.publication
+      || cleanText(card.querySelector('[data-testid*="journal" i], [class*="journal" i], [class*="publication" i]')?.textContent)
+      || (prior && !/author\s*:/i.test(prior) && prior !== title ? prior : '')
+      || (isDetail && document.title.match(/^Submission Details\s*:\s*(.+)/i)?.[1])
+      || 'Springer Nature';
 
-    // Case B: Submissions list page (researcher.nature.com/your-submissions or submission.springernature.com)
-    // Find all unique submission UUIDs referenced by links inside <main>
-    const subLinks = Array.from(mainRoot.querySelectorAll('a[href]')).filter((a) => {
-      if (isInsideNoise(a)) return false;
-      const href = a.href || '';
-      return /submission-details|submit-revision|\/submissions?\/[0-9a-f-]{8,}|track\.springernature\.com|mts-[a-z0-9-]+\.nature\.com/i.test(href)
-        || UUID_RE.test(href);
-    });
-
-    const groupsByKey = new Map();
-    for (const a of subLinks) {
-      const uuid = (a.href.match(UUID_RE) || [])[0]?.toLowerCase() || a.href;
-      if (!groupsByKey.has(uuid)) groupsByKey.set(uuid, []);
-      groupsByKey.get(uuid).push(a);
-    }
-
-    const allUniqueKeys = new Set(groupsByKey.keys());
-    const countUniqueSubmissionsInside = (el) => {
-      const innerLinks = el.querySelectorAll('a[href]');
-      const foundKeys = new Set();
-      for (const a of innerLinks) {
-        const key = (a.href.match(UUID_RE) || [])[0]?.toLowerCase() || a.href;
-        if (allUniqueKeys.has(key)) foundKeys.add(key);
-      }
-      return foundKeys.size;
+    const current = items.find((li) => li.matches('[aria-current="step"], [aria-current="true"]'))
+      || items.find((li) => /[-–—:]\s*in progress$/i.test(cleanText(li.textContent)));
+    const badge = card.querySelector('[data-testid*="status" i], [class*="status-badge" i], [class*="submission-status" i]');
+    const status = cleanText(current?.textContent).replace(STEPPER_SUFFIX_RE, '')
+      || [kv['current status'], kv.status, kv.stage, cleanText(badge?.textContent)]
+        .find((s) => s && s.length < 90 && STATUS_TEXT_RE.test(s));
+    const time = card.querySelector('time');
+    return {
+      portalId: 'springer_snapp', publisher: 'Springer Nature', manuscriptId: id,
+      title, journal, rawStatus: status || 'Submitted', statusIsFallback: !status,
+      submittedDate: kv['submitted on'] || kv['date submitted'] || kv['submission date'] || '',
+      statusDate: kv['last updated'] || kv['updated on'] || time?.dateTime || cleanText(time?.textContent),
+      detailUrl: url, portalUrl: 'https://researcher.nature.com/your-submissions',
     };
+  }
 
-    const records = [];
-    for (const [key, anchors] of groupsByKey.entries()) {
-      // Walk up from the first anchor to find the TIGHTEST container owning ONLY this submission
-      let card = anchors[0].parentElement;
-      let bestCard = card;
-      while (card && card !== mainRoot && card !== document.body) {
-        if (card.querySelector(NOISE_SELECTOR) || NOISE_TEXT_RE.test(card.textContent || '')) {
-          break;
-        }
-        const subCount = countUniqueSubmissionsInside(card);
-        if (subCount > 1) break;
-        if (subCount === 1) {
-          bestCard = card;
-        }
-        // Stop at semantic card boundary if it already holds heading + status/date
-        const hasHeading = Boolean(card.querySelector('h1, h2, h3, h4, dt'));
-        const hasStatus = STATUS_TEXT_RE.test(card.textContent || '');
-        if (card.matches('article, li, [class*="card" i], [data-testid*="submission" i]') && hasHeading && hasStatus) {
-          bestCard = card;
-          break;
-        }
+  function inspectSpringerNaturePage() {
+    const root = document.querySelector('main, [role="main"], #main') || document.body;
+    if (!root || !/^(?:submission\.springernature\.com|researcher\.nature\.com|track\.springernature\.com)$/i.test(location.hostname)) return [];
+    const pageId = snappLinkId(location);
+    if (pageId) {
+      const detail = readSnappCard(root, pageId, location.href, true);
+      if (!detail) return [];
+      detail.portalHistory = Array.from(document.querySelectorAll('#submission-history-modal li time'), (time) => {
+        const walker = document.createTreeWalker(time.closest('li'), NodeFilter.SHOW_TEXT);
+        const parts = [];
+        while (walker.nextNode() && !time.contains(walker.currentNode)) parts.push(walker.currentNode.nodeValue);
+        const rawStatus = cleanText(parts.join(' ')).replace(/\s+on$/i, '');
+        return { rawStatus, date: time.dateTime || cleanText(time.textContent) };
+      });
+      return [detail];
+    }
+
+    const links = Array.from(root.querySelectorAll('a[href]')).filter((a) => snappLinkId(a) && !isInsideNoise(a));
+    const records = new Map();
+    for (const link of links) {
+      const id = snappLinkId(link);
+      if (records.has(id)) continue;
+      let card = link.parentElement;
+      let record;
+      while (card && root.contains(card)) {
+        if (links.some((a) => snappLinkId(a) !== id && card.contains(a))) break;
+        record = readSnappCard(card, id, link.href, false) || record;
+        if (record && card.matches('article, li, [class*="submission-card" i]')) break;
         card = card.parentElement;
       }
-
-      if (!bestCard) continue;
-      const lines = getVisibleLines(bestCard);
-      const kv = extractCardKeyValues(bestCard, lines);
-
-      // 1) Title: prefer explicit heading or non-action anchor text inside this tight card
-      let title = kv['manuscript title'] || kv['article title'] || kv.title || '';
-      if (!title) {
-        const headings = Array.from(bestCard.querySelectorAll('h1, h2, h3, h4, [data-testid*="title" i], [class*="title" i]'))
-          .filter((el) => !isInsideNoise(el) && !el.closest('ol, ul'));
-        for (const h of headings) {
-          const txt = cleanText(h.textContent);
-          if (!isInvalidTitleCandidate(txt)) {
-            title = txt;
-            break;
-          }
-        }
-      }
-      if (!title) {
-        for (const a of anchors) {
-          const txt = cleanText(a.textContent);
-          if (!isInvalidTitleCandidate(txt) && txt.length >= 8) {
-            title = txt;
-            break;
-          }
-        }
-      }
-      if (!title) {
-        title = lines.find((l) => !isInvalidTitleCandidate(l) && !STATUS_TEXT_RE.test(l) && l.length >= 12) || '';
-      }
-
-      // 2) Journal: explicit <dt>/label, journal selector, journal homepage link, or clean metadata line
-      let journal = kv.journal || kv['submitted to'] || kv.publication || '';
-      if (!journal) {
-        const jEl = bestCard.querySelector('[data-testid*="journal" i], [class*="journal" i], [class*="publication" i]');
-        const jTxt = cleanText(jEl?.textContent || '');
-        if (jTxt && !isInvalidTitleCandidate(jTxt) && jTxt !== title) {
-          journal = jTxt;
-        }
-      }
-      if (!journal) {
-        const jLink = Array.from(bestCard.querySelectorAll('a[href]')).find((a) => (
-          /nature\.com\/[a-z0-9-]+|link\.springer\.com\/journal|biomedcentral\.com/i.test(a.href)
-          && !/submission-details|your-submissions/i.test(a.href)
-        ));
-        if (jLink) journal = cleanText(jLink.textContent);
-      }
-      if (!journal) {
-        // Look for a concise clean metadata line that isn't the title, status, date, UUID, or stepper text
-        journal = lines.find((l) => (
-          l !== title
-          && l.length >= 3
-          && l.length <= 90
-          && !isInvalidTitleCandidate(l)
-          && !STATUS_TEXT_RE.test(l)
-          && !DATE_TEXT_RE.test(l)
-          && !UUID_RE.test(l)
-          && !/^(?:corresponding|co-?author|author|role|type|article|research|original|revision|stage|step)/i.test(l)
-        )) || 'Springer Nature';
-      }
-
-      // 3) Current active status from stepper / badge / labels
-      const rawStatus = extractActiveStatusFromCard(bestCard, lines, kv);
-
-      // 4) Submission ID & dates
-      const uuidShort = UUID_RE.test(key) ? key : '';
-      const manuscriptId = kv['submission id'] || kv['manuscript id'] || kv['manuscript number'] || uuidShort;
-      const submittedDate = kv['submitted on'] || kv['date submitted'] || kv['submission date'] || kv.submitted
-        || lines.join(' ').match(DATE_TEXT_RE)?.[0] || '';
-      const statusDate = kv['last updated'] || kv['updated on'] || '';
-
-      if (!title && !manuscriptId) continue;
-
-      records.push({
-        portalId: 'springer_snapp',
-        publisher: 'Springer Nature',
-        manuscriptId,
-        title: title || `Springer Nature Submission (${manuscriptId.slice(0, 8)})`,
-        journal,
-        rawStatus,
-        submittedDate,
-        statusDate,
-        detailUrl: anchors[0].href || location.href,
-        portalUrl: 'https://researcher.nature.com/your-submissions',
-      });
+      if (record) records.set(id, record);
     }
-
-    return records;
+    if (records.size) return Array.from(records.values());
+    if (!/^\/(?:your-submissions|submissions)?\/?$/i.test(location.pathname)) return [];
+    return [...inspectEmbeddedJsonState(), ...inspectTablesInDom()]
+      .filter((row) => row.manuscriptId && isSnappTitle(row.title));
   }
 
   function detectLoginWall() {
@@ -683,22 +591,115 @@
   }
 
   function inferPortalId(host) {
+    if (host === 'arxiv.org' && /^\/user(?:\/|$)/.test(location.pathname)) return 'arxiv';
+    if (host === 'submit.biorxiv.org') return 'biorxiv';
     if (host.endsWith('manuscriptcentral.com')) return 'scholarone';
     if (host.includes('researchexchange.com')) return 'ieee_rex';
     if (host.endsWith('editorialmanager.com')) return 'editorial_manager';
-    if (host.includes('springernature.com') || host.includes('nature.com')) return 'springer_snapp';
+    if (/^mts-(?!common\.|spd\.)[a-z0-9-]+\.nature\.com$/i.test(host)) return 'nature_mts';
+    if (host.endsWith('.springernature.com') || host.endsWith('.nature.com')) return 'springer_snapp';
     if (host.includes('mdpi.com')) return 'mdpi';
     if (host.includes('wiley.com')) return 'wiley';
     if (host.endsWith('peerx-press.org')) return 'aip';
-    if (host.endsWith('papercept.net')) return 'papercept';
+    if (host.endsWith('papercept.net') || host === 'css.paperplaza.net') return 'papercept';
     if (host.endsWith('paperplaza.net') || host.includes('ifac-sms.org')) return 'paperplaza';
     if (host.endsWith('siam.org')) return 'siam';
-    if (host.endsWith('msubmit.net')) return 'agu';
+    if (host.endsWith('msubmit.net') || host === 'aguadvances-submit.agu.org') return 'agu';
     if (host === 'cms.amss.ac.cn') return 'tcct';
     return 'web';
   }
 
-  function inspectCurrentPage() {
+  function mtsTables(doc) {
+    const tables = [];
+    const field = /^(?:current\s+)?(?:(?:manuscript|paper|article|submission|tracking|ms\.?|editorial|review|revision)\s*)?(?:title|status|stage|decision|number|id|no\.?|#|date|date submitted|submitted(?: on)?|date received|received|last updated|last modified|status date|date of (?:last )?decision)\s*:?$/i;
+    for (const table of doc.querySelectorAll('table')) {
+      if (table.closest('nav, footer')) continue;
+      const rows = Array.from(table.rows, (row) =>
+        Array.from(row.cells, (cell) => cell.querySelector?.('table') ? '' : cleanText(cell.textContent)));
+      if (rows.some(([label, date]) => /^stage$/i.test(label) && /^start date$/i.test(date))) {
+        tables.push(rows.map((row) => row.slice(0, 2)));
+        continue;
+      }
+      if (rows.some((row) => row.some((cell) => /^(?:reviewer tasks|review assignments|manuscripts to review|review due date|reviewer role)$/i.test(cell)))) continue;
+      const header = rows.find((row) => row.filter((text) => field.test(text)).length >= 3);
+      // Do not pass the abstract, author addresses or file links to the worker.
+      if (header) tables.push(rows.map((row) => row.map((text, i) => field.test(header[i]) ? text : '')));
+      else {
+        const fields = rows.filter(([label]) => field.test(label));
+        if (fields.length) tables.push(fields);
+      }
+    }
+    const dl = Array.from(doc.querySelectorAll('dt'), (dt) =>
+      [cleanText(dt.textContent), cleanText(dt.nextElementSibling?.textContent)]).filter(([label]) => field.test(label));
+    if (dl.some(([label]) => /title\s*:?$/i.test(label))) tables.push(dl);
+    return tables;
+  }
+
+  // Read only the selected journal's author folder and View Manuscript pages.
+  // Keep session URLs inside this tab. Never click or navigate a user's tab.
+  async function readMtsDocument(link) {
+    try {
+      const href = link.getAttribute('href');
+      if (!href || href.trim().startsWith('#')) return null;
+      const url = new URL(href, location.href);
+      if (url.origin !== location.origin || url.protocol !== 'https:' || url.username || url.password
+          || url.pathname !== '/cgi-bin/main.plex' || !url.search || url.href === location.href) return null;
+      const response = await fetch(url.href, {
+        credentials: 'same-origin', mode: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok || !/text\/html/i.test(response.headers.get('content-type') || '')) return null;
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (doc.querySelector('input[type="password"], iframe[src*="captcha"], .g-recaptcha')) return null;
+      for (const el of doc.querySelectorAll('script, style, noscript')) el.remove();
+      return doc;
+    } catch {
+      return null;
+    }
+  }
+
+  async function mtsDetailTables(doc, expectedId) {
+    const tables = mtsTables(doc);
+    const getId = (rows) => rows.flat().find(([label]) => /^manuscript\s*(?:#|id|number|no\.?)\s*:?$/i.test(label))?.[1]?.toUpperCase();
+    const id = getId(tables);
+    if (!id || (expectedId && id !== expectedId)) return tables;
+    if (tables.some((rows) => rows.some(([label, date]) => /^stage$/i.test(label) && /^start date$/i.test(date)))) return tables;
+    const check = Array.from(doc.querySelectorAll('a[href]')).find((a) => /^check status$/i.test(cleanText(a.textContent)));
+    if (!check) return tables;
+    const status = await readMtsDocument(check);
+    if (!status) return tables;
+    const checked = mtsTables(status);
+    return getId(checked) === id ? [...tables, ...checked] : tables;
+  }
+
+  async function inspectNatureMts(readDetails) {
+    if (detectLoginWall() || detectHumanChallenge() || location.protocol !== 'https:') return [];
+    let doc = document;
+    let text = cleanText(doc.body?.innerText);
+    if (readDetails && /\bAuthor Tasks\b/i.test(text)) {
+      const folder = Array.from(doc.querySelectorAll('a[href]')).find((a) =>
+        /^live manuscripts(?:\s*\(\s*\d+\s*\))?$/i.test(cleanText(a.textContent)));
+      if (folder) {
+        doc = await readMtsDocument(folder) || document;
+        if (doc !== document) text = cleanText(doc.body?.textContent);
+      }
+    }
+    const tables = await mtsDetailTables(doc);
+    const live = [];
+    if (/\blive manuscripts\b/i.test(text) && !/\b(?:reviewer tasks|review assignments|manuscripts to review)\b/i.test(text)) {
+      for (const link of doc.querySelectorAll('a[href]')) {
+        const label = cleanText(link.textContent);
+        const id = label.match(/^view manuscript\s*#\s*([a-z][a-z0-9]*-(?=[\w./-]*\d)[\w./-]{2,64})(?:\s+\d{1,5}\s+days?)?$/i)?.[1];
+        if (!id) continue;
+        const details = await readMtsDocument(link);
+        live.push({ label, tables: details ? await mtsDetailTables(details, id.toUpperCase()) : [] });
+      }
+    }
+    if (!tables.length && !live.length) return [];
+    const result = await chrome.runtime.sendMessage({ type: 'AP_PARSE_MTS_TABLES', tables, live });
+    return result?.manuscripts || [];
+  }
+
+  async function inspectCurrentPage(readDetails = false) {
     const elsevier = inspectElsevierSpa();
     if (elsevier) {
       return {
@@ -715,11 +716,20 @@
     }
 
     let manuscripts = [];
-    const springer = inspectSpringerNaturePage();
-    if (springer !== null) {
-      manuscripts = springer;
-      if (!manuscripts.length) manuscripts = inspectEmbeddedJsonState();
-      if (!manuscripts.length) manuscripts = inspectTablesInDom();
+    const portalId = inferPortalId(location.hostname);
+    if (portalId === 'arxiv' || portalId === 'biorxiv') {
+      const tables = Array.from(document.querySelectorAll('table'), (table) =>
+        Array.from(table.rows, (row) => Array.from(row.cells, (cell) =>
+          cell.querySelector('table') ? '' : cleanText(cell.textContent).slice(0, 1001)))
+      ).filter((rows) => rows.some((r) => r.some((s) => /^(?:(?:manuscript|article|paper|submission) )?title\s*:?$/i.test(s))));
+      if (tables.length) {
+        const result = await chrome.runtime.sendMessage({ type: 'AP_PARSE_PREPRINT_TABLES', tables });
+        manuscripts = result?.manuscripts || [];
+      }
+    } else if (portalId === 'nature_mts') {
+      manuscripts = await inspectNatureMts(readDetails);
+    } else if (portalId === 'springer_snapp') {
+      manuscripts = inspectSpringerNaturePage();
     } else {
       manuscripts = inspectTablesInDom();
       if (!manuscripts.length) manuscripts = inspectEmbeddedJsonState();
@@ -732,9 +742,10 @@
 
     return {
       ok: true,
-      url: location.href,
+      url: portalId === 'arxiv' ? location.origin + '/user/' :
+        ['nature_mts', 'biorxiv'].includes(portalId) ? location.origin + '/' : location.href,
       title: document.title,
-      portalId: inferPortalId(location.hostname),
+      portalId,
       elsevierUuid: null,
       loginRequired,
       challengeDetected,
@@ -744,10 +755,10 @@
   }
 
   // Passive auto-capture when user visits a known publisher dashboard
-  function runPassiveCapture() {
+  async function runPassiveCapture() {
     const portalId = inferPortalId(location.hostname);
     if (portalId === 'web' && !location.hostname.includes('track.authorhub.elsevier.com')) return;
-    const result = inspectCurrentPage();
+    const result = await inspectCurrentPage();
     if (result.manuscripts.length > 0) {
       chrome.runtime
         .sendMessage({
@@ -763,11 +774,11 @@
     }
   }
 
-  setTimeout(runPassiveCapture, 2400);
+  setTimeout(() => runPassiveCapture().catch(() => {}), 2400);
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === 'AP_INSPECT_CURRENT_PAGE') {
-      sendResponse(inspectCurrentPage());
+      inspectCurrentPage(true).then(sendResponse, () => sendResponse({ ok: false }));
       return true;
     }
     return false;

@@ -1,5 +1,5 @@
 /**
- * Accept paper — Universal heuristic manuscript table & card detector.
+ * Paper Accept — Universal heuristic manuscript table & card detector.
  * Works on Editorial Manager, OJS, eJournalPress, ScholarOne, AGU, SIAM,
  * and arbitrary academic submission dashboards without hardcoding selectors.
  */

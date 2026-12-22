@@ -1,5 +1,5 @@
 /**
- * Accept paper — Shared UI utilities, messaging bridge, theme manager,
+ * Paper Accept — Shared UI utilities, messaging bridge, theme manager,
  * HTML escaping, file download, modal, and toast helpers.
  */
 
@@ -89,7 +89,9 @@ export function downloadTextFile(filename, content, mimeType = 'text/plain;chars
 
 export async function ensureOriginPermission(urlStr) {
   try {
-    const origin = `${new URL(urlStr).origin}/*`;
+    const url = new URL(urlStr);
+    // Chrome host match patterns apply across ports, including local Ollama.
+    const origin = `${url.protocol}//${url.hostname}/*`;
     const already = await chrome.permissions.contains({ origins: [origin] });
     if (already) return true;
     return await chrome.permissions.request({ origins: [origin] });

@@ -1,10 +1,11 @@
 /**
- * Accept paper — ScholarOne Manuscripts (`*.manuscriptcentral.com`) connector.
+ * Paper Accept — ScholarOne Manuscripts (`*.manuscriptcentral.com`) connector.
  * Covers IEEE journals (TPAMI, TNNLS, TII, TMI, TPWRS, T-ASE, JAS mc03),
  * Wiley, Taylor & Francis, SAGE, BMJ, Duke UP, SciELO (mc04), etc.
  */
 
 import { fetchTextSafe, PortalTransportError, ERROR_CODES } from '../core/safe-fetch.js';
+import { scholarOneTarget, SCHOLARONE_SITE_REQUIRED } from '../core/scholarone-url.js';
 import {
   buildObservedRecord,
   collapseSpaces,
@@ -15,10 +16,9 @@ import {
 import { scanHtmlForManuscripts, cleanJournalTitle } from './universal-detector.js';
 
 export function buildScholarOneAuthorUrl(siteUrl) {
-  const u = new URL(siteUrl);
-  const slug = u.pathname.split('/').filter(Boolean)[0] || '';
-  if (!slug) return `${u.origin}/`;
-  return `${u.origin}/${slug}?NEXT_PAGE=AUTHOR_DASHBOARD`;
+  const journal = scholarOneTarget(siteUrl)?.siteUrl;
+  if (!journal) throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, SCHOLARONE_SITE_REQUIRED);
+  return journal + '?NEXT_PAGE=AUTHOR_DASHBOARD';
 }
 
 export function isScholarOneLoginPage(html, finalUrl = '') {
@@ -106,25 +106,7 @@ export function parseScholarOneDashboard(html, siteUrl) {
 }
 
 export async function syncScholarOneAccount(account, options = {}) {
-  const siteUrl = String(account.siteUrl || '').trim();
-  if (!siteUrl) {
-    throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, 'ScholarOne 需要填写具体期刊投稿网址（如 https://mc.manuscriptcentral.com/tpami-cs）。');
-  }
-  try {
-    const parsed = new URL(siteUrl);
-    const slug = parsed.pathname.split('/').filter(Boolean)[0];
-    if (parsed.hostname.endsWith('manuscriptcentral.com') && !slug) {
-      throw new PortalTransportError(
-        ERROR_CODES.PARSE_ERROR,
-        'ScholarOne 不能只填根域名 mc.manuscriptcentral.com，请填写具体期刊地址（例如 https://mc.manuscriptcentral.com/tpami-cs）或打开该期刊作者中心后点工具栏图标一键接入。'
-      );
-    }
-  } catch (err) {
-    if (err instanceof PortalTransportError) throw err;
-    throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, 'ScholarOne 站点网址格式无效。');
-  }
-
-  const dashboardUrl = buildScholarOneAuthorUrl(siteUrl);
+  const dashboardUrl = buildScholarOneAuthorUrl(account.siteUrl);
   const res = await fetchTextSafe(dashboardUrl, {
     credentials: 'include',
     fetchImpl: options.fetchImpl,
@@ -138,9 +120,9 @@ export async function syncScholarOneAccount(account, options = {}) {
     throw new PortalTransportError(
       ERROR_CODES.AUTH_EXPIRED,
       'ScholarOne 登录会话已过期，请重新登录或更新加密账号密码。',
-      { url: siteUrl }
+      { url: dashboardUrl }
     );
   }
 
-  return parseScholarOneDashboard(res.text, siteUrl);
+  return parseScholarOneDashboard(res.text, scholarOneTarget(account.siteUrl).siteUrl);
 }

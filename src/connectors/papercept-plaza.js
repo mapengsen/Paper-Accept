@@ -1,5 +1,5 @@
 /**
- * Accept paper — IEEE PaperCept (`*.papercept.net`) & IFAC PaperPlaza (`*.paperplaza.net`, `ifac-sms.org`).
+ * Paper Accept — IEEE PaperCept (`*.papercept.net`) & IFAC PaperPlaza (`*.paperplaza.net`, `ifac-sms.org`).
  * Covers TAC, TCST, L-CSS, CDC, ACC, RA-L, ICRA, IROS, CASE, Automatica, IFAC World Congress.
  */
 

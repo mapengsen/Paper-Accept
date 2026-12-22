@@ -1,17 +1,26 @@
-# Accept paper
+# Paper Accept
 
 [简体中文](README.md) · **English**
 
-**Accept paper** is a zero-build Manifest V3 browser extension for Chrome and Edge that combines **multi-platform manuscript peer-review status tracking**, **AI-powered journal & conference recommendation (bring your own LLM API)**, and a **direct Author Guidelines & submission portal finder**.
+**Paper Accept** is a zero-build Manifest V3 browser extension for Chrome and Edge that combines **multi-platform manuscript peer-review status tracking**, **AI-powered journal & conference recommendation (bring your own LLM API)**, and a **direct Author Guidelines & submission portal finder**. [Privacy policy](PRIVACY.md)
+
+## Preprints
+
+- In Portals & Accounts, paste a public arXiv or bioRxiv URL, arXiv ID or bioRxiv DOI. You can also use the toolbar on the paper page. A versioned link tracks the newest version and displays the public version history.
+- For your own submissions, sign in to [arXiv](https://arxiv.org/user/) and open Article Submissions or visit the [bioRxiv Author Area](https://submit.biorxiv.org/). The extension looks for submission tables with IDs, titles and statuses. Both portals are included in Add all journals. If needed, leave the list open and check again. Sign in again when the session expires. Add the public link separately if the public ID differs from the submission ID.
 
 ---
 
 ## Key Features
 
 ### 1. Multi-Platform Manuscript Status Tracking
-- **Unified Dashboard & Status Timelines**: Normalizes heterogeneous publisher statuses into canonical editorial stages (*Submitted, With Editor, Under Review, Decision Pending, Revision Needed, Accepted, Rejected, Withdrawn*), grouped by journal or stage, with expandable per-paper status timelines and elapsed-day counters.
+- Group papers by journal or stage. **Timelines open by default**. Select a manuscript title to collapse or expand its history.
+- Choose **Add all journals** on the dashboard or in Portals & Accounts to add missing account sites from the built-in directory. Existing accounts are preserved. The extension checks open author pages and starts scheduled sync for pending sites once it detects papers.
+- Search for **NM, NC or NMI** in Portals & Accounts to find the separate Nature MTS sites for Nature Methods, Nature Communications and Nature Machine Intelligence. Choose **Set up auto sign-in**, enter the journal's Login Name and password, and select **Save and check**. Each login is encrypted locally and bound to that journal. Use **Manage login** to replace or remove it.
+- Nature MTS checks reuse your browser session first. If needed, a temporary background tab signs in and closes automatically after the check. Switch to the journal tab for challenges, two-factor verification or password resets. Journals on Springer Nature SNAPP share a single entry.
+- The extension reads the title, submission date and current stage from **Author Tasks → Live Manuscripts → View Manuscript**. It uses the **Check Status** timeline to calculate days in the current stage. Existing records are preserved when details are temporarily unavailable.
 - **Reviewer Counter Parsing**: Extracts reviewer invitation, acceptance, and completion counts where available (such as Elsevier Track Your Submission).
-- **Scheduled Background Sync & Notifications**: Configurable polling intervals (1h / 4h / 12h / 24h / manual), desktop notifications and badge counts on status changes, silent initial sync, 30-day recency alerts, cross-portal deduplication (e.g. ScholarOne + IEEE Author Portal), and automatic Reject & Resubmit linking.
+- **Background sync** runs every 24 hours by default. Settings also offers 1, 4 or 12 hours and manual refresh only. Browser restarts preserve the schedule and missed checks run once. The first sync is silent. Later changes update the badge and trigger desktop notifications. Tracking supports cross-portal deduplication and links resubmissions to earlier records.
 - **No-Login Direct Trackers**: Elsevier Track Your Submission (UUID link), APS Physical Review (accession code + last name), and IOP Publishing.
 - **Publisher Account & Session Portals**: ScholarOne (IEEE, Wiley, Taylor & Francis, SAGE, BMJ, mc03/mc04), IEEE Author Portal (Research Exchange), IEEE PaperCept, IFAC PaperPlaza, Editorial Manager, Springer Nature SNAPP, MDPI SuSy, Wiley Author Services, AIP PeerX-Press, SIAM, AGU GEMS, and TCCT CMS.
 - **Universal Page Detector & Manual Entries**: Click the toolbar icon on any table-based submission dashboard (OJS, eJournalPress, custom portals) to capture and watch manuscripts automatically, or log any paper manually.
@@ -43,7 +52,7 @@
 
 1. Clone this repository:
    ```bash
-   git clone https://github.com/mapengsen/Accept-paper.git
+   git clone https://github.com/mapengsen/Paper-Accept.git
    ```
 2. Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge).
 3. Enable **Developer mode**.

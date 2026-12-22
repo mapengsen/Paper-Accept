@@ -1,5 +1,5 @@
 /**
- * Accept paper — Encrypted backup codec (PBKDF2-SHA256 + AES-GCM-256)
+ * Paper Accept — Encrypted backup codec (PBKDF2-SHA256 + AES-GCM-256)
  * and Markdown / CSV export generators.
  */
 
@@ -105,7 +105,7 @@ export async function openEncryptedArchive(archiveJsonText, passphrase, cryptoOb
 export function renderManuscriptsMarkdown(manuscripts, lang = 'zh-CN') {
   const isZh = lang.startsWith('zh');
   const lines = [];
-  lines.push(isZh ? '# Accept paper · 稿件追踪报告' : '# Accept paper — Manuscript Tracking Report');
+  lines.push(isZh ? '# Paper Accept · 稿件追踪报告' : '# Paper Accept — Manuscript Tracking Report');
   lines.push('');
   lines.push(`${isZh ? '导出时间' : 'Exported'}: ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`);
   lines.push(`${isZh ? '稿件总数' : 'Total manuscripts'}: ${manuscripts.length}`);
@@ -135,9 +135,10 @@ export function renderManuscriptsMarkdown(manuscripts, lang = 'zh-CN') {
       }
       if (m.detailUrl) lines.push(`- **${isZh ? '链接' : 'Link'}**: ${m.detailUrl}`);
       if (m.notes) lines.push(`- **${isZh ? '备注' : 'Notes'}**: ${m.notes}`);
-      if (Array.isArray(m.history) && m.history.length) {
+      const timeline = m.portalHistory?.length ? m.portalHistory : m.history;
+      if (Array.isArray(timeline) && timeline.length) {
         lines.push(`- **${isZh ? '状态时间线' : 'Timeline'}**:`);
-        for (const ev of m.history) {
+        for (const ev of timeline) {
           lines.push(`  - \`${ev.date || new Date(ev.at).toISOString().slice(0, 10)}\` — ${ev.rawStatus} (${ev.stage})`);
         }
       }
@@ -182,7 +183,7 @@ export function renderManuscriptsCsv(manuscripts) {
 export function renderRecommendationsMarkdown(record, lang = 'zh-CN') {
   const isZh = lang.startsWith('zh');
   const lines = [];
-  lines.push(isZh ? '# Accept paper · AI 智能选刊推荐报告' : '# Accept paper — AI Venue Recommendation Report');
+  lines.push(isZh ? '# Paper Accept · AI 智能选刊推荐报告' : '# Paper Accept — AI Venue Recommendation Report');
   lines.push('');
   lines.push(`**${isZh ? '论文标题' : 'Title'}**: ${record.input?.title || ''}`);
   if (record.input?.field) lines.push(`**${isZh ? '研究领域' : 'Field'}**: ${record.input.field}`);

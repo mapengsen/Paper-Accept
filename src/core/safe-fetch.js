@@ -1,9 +1,10 @@
 /**
- * Accept paper — Safe HTTP transport with credential-origin allowlist
+ * Paper Accept — Safe HTTP transport with credential-origin allowlist
  * and bot-challenge / login-wall detection.
  */
 
 import { PORTAL_CREDENTIAL_ORIGINS } from './schema.js';
+import { scholarOneTarget, SCHOLARONE_SITE_REQUIRED } from './scholarone-url.js';
 
 export class PortalTransportError extends Error {
   constructor(code, message, details = {}) {
@@ -21,6 +22,7 @@ export const ERROR_CODES = Object.freeze({
   HUMAN_CHALLENGE: 'HUMAN_CHALLENGE',
   RATE_LIMITED: 'RATE_LIMITED',
   NETWORK_ERROR: 'NETWORK_ERROR',
+  PORTAL_REDIRECT: 'PORTAL_REDIRECT',
   TIMEOUT: 'TIMEOUT',
   PARSE_ERROR: 'PARSE_ERROR',
   PERMISSION_REQUIRED: 'PERMISSION_REQUIRED',
@@ -102,6 +104,16 @@ export async function safeFetch(url, options = {}) {
     assertCredentialOriginAllowed(portalId, url);
   }
 
+  // Also covers old custom watches and imported accounts. Catching a CORS
+  // rejection after fetch would still leave an error in chrome://extensions.
+  const scholarOne = scholarOneTarget(url);
+  if (scholarOne) {
+    if (!scholarOne.siteUrl) {
+      throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, SCHOLARONE_SITE_REQUIRED);
+    }
+    fetchInit.redirect = 'manual';
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -110,8 +122,13 @@ export async function safeFetch(url, options = {}) {
       ...fetchInit,
       signal: controller.signal,
     });
+    if (scholarOne && (response.type === 'opaqueredirect' || [301, 302, 303, 307, 308].includes(response.status))) {
+      throw new PortalTransportError(ERROR_CODES.PORTAL_REDIRECT,
+        'ScholarOne 返回了跳转，请确认期刊网址并在浏览器中打开该刊的 Author Center。');
+    }
     return response;
   } catch (err) {
+    if (err instanceof PortalTransportError) throw err;
     if (err?.name === 'AbortError') {
       throw new PortalTransportError(ERROR_CODES.TIMEOUT, `Request timed out after ${timeoutMs}ms`, { url });
     }

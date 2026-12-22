@@ -1,8 +1,9 @@
 /**
- * Accept paper — Full Workspace shell controller & tab router.
+ * Paper Accept — Full Workspace shell controller & tab router.
  */
 
 import { createTranslator, formatRelativeTime } from '../core/locale-engine.js';
+import { STORAGE_KEYS } from '../core/schema.js';
 import { applyTheme, sendHubMessage } from './ui-kit.js';
 import { renderDashboardTab } from './tab-dashboard.js';
 import { renderAdvisorTab } from './tab-advisor.js';
@@ -39,7 +40,8 @@ const ctx = {
       history.replaceState(null, '', `#${tab}`);
     }
     updateShellChrome();
-    renderCurrentTab();
+    if (tab === 'dashboard' && pendingDashboardUpdate) refreshDashboardIfNeeded();
+    else renderCurrentTab();
   },
 };
 
@@ -119,6 +121,22 @@ window.addEventListener('hashchange', () => {
     ctx.navigate(hash);
   }
 });
+
+// A journal tab can capture status while the workspace is open. Refresh the
+// dashboard on return without polling the journal or replacing an open form.
+let pendingDashboardUpdate = false;
+function refreshDashboardIfNeeded() {
+  if (!pendingDashboardUpdate || document.hidden || ctx.activeTab !== 'dashboard'
+      || document.querySelector('#ap-modal-body, #dash-sync-all:disabled')) return;
+  pendingDashboardUpdate = false;
+  ctx.reload().catch(() => { pendingDashboardUpdate = true; });
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes[STORAGE_KEYS.MANUSCRIPTS]) return;
+  pendingDashboardUpdate = true;
+  refreshDashboardIfNeeded();
+});
+document.addEventListener('visibilitychange', refreshDashboardIfNeeded);
 
 (async () => {
   const rawHash = location.hash.replace(/^#/, '');

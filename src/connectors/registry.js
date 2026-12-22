@@ -1,17 +1,20 @@
 /**
- * Accept paper — Unified connector catalog & dispatch registry.
+ * Paper Accept — Unified connector catalog & dispatch registry.
  */
 
 import { syncElsevierTracker } from './elsevier-hub.js';
 import { syncScholarOneAccount } from './scholarone-portal.js';
+import { scholarOneTarget } from '../core/scholarone-url.js';
 import { syncIeeeRexAccount } from './ieee-author-hub.js';
 import { syncEditorialManagerAccount } from './editorial-manager.js';
-import { syncSnappAccount } from './springer-snapp.js';
+import { resolveSnappDashboardUrls, syncSnappAccount } from './springer-snapp.js';
+import { natureMtsSite, syncNatureMtsAccount } from './nature-mts.js';
 import { syncMdpiAccount } from './mdpi-susy.js';
 import { syncWileyAccount } from './wiley-author.js';
 import { syncPaperCeptOrPlazaAccount } from './papercept-plaza.js';
 import { syncAipAccount, syncApsDirectTracker, syncIopDirectTracker } from './physics-portals.js';
 import { syncSocietyPortalAccount, syncCustomWebWatch } from './society-portals.js';
+import { PREPRINT_SITES, authorPortal, syncPreprintAccount, syncPublicPreprint } from './preprints.js';
 
 export const PORTAL_CATALOG = Object.freeze([
   {
@@ -19,7 +22,7 @@ export const PORTAL_CATALOG = Object.freeze([
     name: 'ScholarOne (IEEE / Wiley / T&F / SAGE)',
     category: 'account',
     authMode: 'credentials',
-    defaultLoginUrl: 'https://mc.manuscriptcentral.com/',
+    defaultLoginUrl: '', // The journal path is required even for sign-in.
     examples: 'IEEE TPAMI, TNNLS, TII, TMI, TPWRS, T-ASE, JAS (mc03), Wiley, T&F, SAGE, BMJ',
     hostPatterns: [/\.manuscriptcentral\.com$/i],
     needsSiteUrl: true,
@@ -43,7 +46,7 @@ export const PORTAL_CATALOG = Object.freeze([
     authMode: 'credentials',
     defaultLoginUrl: 'https://css.paperplaza.net/journals/scripts/start.pl',
     examples: 'TAC, TCST, L-CSS, CDC, ACC, RA-L, ICRA, IROS, CASE',
-    hostPatterns: [/\.papercept\.net$/i],
+    hostPatterns: [/\.papercept\.net$/i, /^css\.paperplaza\.net$/i],
     needsSiteUrl: true,
     siteUrlPlaceholder: 'https://ras.papercept.net/journals/scripts/start.pl',
   },
@@ -70,13 +73,24 @@ export const PORTAL_CATALOG = Object.freeze([
     siteUrlPlaceholder: 'https://www.editorialmanager.com/<journal>/default.aspx',
   },
   {
+    id: 'nature_mts',
+    name: 'Nature Portfolio (MTS / eJournalPress)',
+    category: 'account',
+    authMode: 'session',
+    defaultLoginUrl: 'https://mts-nmeth.nature.com/cgi-bin/main.plex',
+    examples: 'Nature Methods (NM), Nature Communications (NC), Nature Machine Intelligence (NMI)',
+    hostPatterns: [/^mts-(?!common\.|spd\.)[a-z0-9-]+\.nature\.com$/i],
+    needsSiteUrl: true,
+    siteUrlPlaceholder: 'https://mts-nmeth.nature.com/',
+  },
+  {
     id: 'springer_snapp',
     name: 'Springer Nature (SNAPP)',
     category: 'account',
     authMode: 'session',
     defaultLoginUrl: 'https://researcher.nature.com/your-submissions',
-    examples: 'Nature series, BMC, Scientific Reports, Springer journals',
-    hostPatterns: [/\.springernature\.com$/i, /\.nature\.com$/i],
+    examples: 'Genome Biology, BMC, Scientific Reports, Springer journals',
+    hostPatterns: [/\.springernature\.com$/i, /^researcher\.nature\.com$/i],
     needsSiteUrl: false,
     siteUrlPlaceholder: 'https://researcher.nature.com/your-submissions',
   },
@@ -131,7 +145,7 @@ export const PORTAL_CATALOG = Object.freeze([
     authMode: 'session',
     defaultLoginUrl: 'https://aguadvances-submit.agu.org/',
     examples: 'AGU Advances, JGR',
-    hostPatterns: [/\.msubmit\.net$/i],
+    hostPatterns: [/\.msubmit\.net$/i, /^aguadvances-submit\.agu\.org$/i],
     needsSiteUrl: true,
     siteUrlPlaceholder: 'https://aguadvances.msubmit.net/',
   },
@@ -146,6 +160,10 @@ export const PORTAL_CATALOG = Object.freeze([
     needsSiteUrl: false,
     siteUrlPlaceholder: 'https://cms.amss.ac.cn/',
   },
+  ...Object.entries(PREPRINT_SITES).map(([id, site]) => ({
+    id, name: site.name, category: 'account', authMode: 'session',
+    defaultLoginUrl: site.dashboard, examples: site.section, needsSiteUrl: false,
+  })),
   {
     id: 'elsevier',
     name: 'Elsevier Track Your Submission',
@@ -180,6 +198,8 @@ export const PORTAL_CATALOG = Object.freeze([
 
 export function detectPortalFromUrl(urlStr) {
   try {
+    const preprint = authorPortal(urlStr);
+    if (preprint) return getPortalMeta(preprint);
     const host = new URL(urlStr).hostname;
     for (const entry of PORTAL_CATALOG) {
       if (entry.hostPatterns?.some((re) => re.test(host))) {
@@ -202,16 +222,19 @@ export function getPortalMeta(portalId) {
  */
 export function getLiveSyncUrlsForAccount(account) {
   const meta = getPortalMeta(account.portalId);
+  if (PREPRINT_SITES[account.portalId]) return [meta.defaultLoginUrl];
   const site = String(account.siteUrl || '').trim();
 
+  if (account.portalId === 'scholarone') {
+    const journal = scholarOneTarget(site)?.siteUrl;
+    return journal ? [journal] : [];
+  }
   if (account.portalId === 'springer_snapp') {
-    if (!site || /^https?:\/\/submission\.springernature\.com\/?$/i.test(site)) {
-      return [
-        'https://researcher.nature.com/your-submissions',
-        'https://submission.springernature.com/',
-      ];
-    }
-    return [site, 'https://researcher.nature.com/your-submissions'];
+    return resolveSnappDashboardUrls(site);
+  }
+  if (account.portalId === 'nature_mts') {
+    const mts = natureMtsSite(site);
+    return mts ? [mts.endpoint] : [];
   }
 
   return [site || meta?.defaultLoginUrl].filter(Boolean);
@@ -219,6 +242,9 @@ export function getLiveSyncUrlsForAccount(account) {
 
 export async function runAccountConnector(account, options = {}) {
   switch (account.portalId) {
+    case 'arxiv':
+    case 'biorxiv':
+      return syncPreprintAccount(account, options);
     case 'scholarone':
       return syncScholarOneAccount(account, options);
     case 'ieee_rex':
@@ -227,6 +253,8 @@ export async function runAccountConnector(account, options = {}) {
       return syncEditorialManagerAccount(account, options);
     case 'springer_snapp':
       return syncSnappAccount(account, options);
+    case 'nature_mts':
+      return syncNatureMtsAccount(account, options);
     case 'mdpi':
       return syncMdpiAccount(account, options);
     case 'wiley':
@@ -247,6 +275,9 @@ export async function runAccountConnector(account, options = {}) {
 
 export async function runDirectTrackerConnector(tracker, options = {}) {
   switch (tracker.kind) {
+    case 'arxiv':
+    case 'biorxiv':
+      return syncPublicPreprint(tracker, options);
     case 'elsevier':
       return syncElsevierTracker(tracker, options);
     case 'aps':

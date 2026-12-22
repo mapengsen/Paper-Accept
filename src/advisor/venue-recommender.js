@@ -1,5 +1,5 @@
 /**
- * Accept paper — AI-Powered Journal & Conference Recommendation Engine.
+ * Paper Accept — AI-Powered Journal & Conference Recommendation Engine.
  * Prompts the user's configured LLM API and automatically enriches every
  * recommendation with verified metadata, OpenAlex metrics, and direct
  * Author Guidelines + Submission Portal URLs.

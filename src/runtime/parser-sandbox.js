@@ -1,5 +1,5 @@
 /**
- * Accept paper — Offscreen DOM parsing sandbox.
+ * Paper Accept — Offscreen DOM parsing sandbox.
  * Allows the MV3 service worker to extract structured table/anchor data with
  * the browser's native DOMParser when complex HTML pages are fetched.
  */

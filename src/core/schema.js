@@ -1,9 +1,10 @@
 /**
- * Accept paper — Domain constants, editorial stages, defaults, and allowlists.
+ * Paper Accept — Domain constants, editorial stages, defaults, and allowlists.
  */
 
 export const STORAGE_KEYS = Object.freeze({
   MANUSCRIPTS: 'ap_manuscripts_v1',
+  SNAPP_LEGACY_ARTIFACTS: 'ap_snapp_legacy_artifacts_v1',
   PORTAL_ACCOUNTS: 'ap_portal_accounts_v1',
   CUSTOM_WATCHES: 'ap_custom_watches_v1',
   DIRECT_TRACKERS: 'ap_direct_trackers_v1',
@@ -26,7 +27,9 @@ export const ALARM_NAMES = Object.freeze({
  */
 export const EDITORIAL_STAGES = Object.freeze({
   SUBMITTED: 'submitted',
+  PREPRINT: 'preprint',
   EDITORIAL: 'editorial',
+  CONSIDERATION: 'consideration',
   REVIEW: 'review',
   DECISION: 'decision',
   REVISION: 'revision',
@@ -46,8 +49,10 @@ export const STAGE_ORDER = Object.freeze([
   EDITORIAL_STAGES.REVISION,
   EDITORIAL_STAGES.DECISION,
   EDITORIAL_STAGES.REVIEW,
+  EDITORIAL_STAGES.CONSIDERATION,
   EDITORIAL_STAGES.EDITORIAL,
   EDITORIAL_STAGES.SUBMITTED,
+  EDITORIAL_STAGES.PREPRINT,
   EDITORIAL_STAGES.UNKNOWN,
   EDITORIAL_STAGES.ACCEPTED,
   EDITORIAL_STAGES.REJECTED,
@@ -57,9 +62,8 @@ export const STAGE_ORDER = Object.freeze([
 export const DEFAULT_PREFERENCES = Object.freeze({
   language: 'auto', // 'auto' | 'zh-CN' | 'en'
   theme: 'system', // 'system' | 'light' | 'dark'
-  pollIntervalHours: 4, // 0 (manual) | 1 | 4 | 12 | 24
+  pollIntervalHours: 24, // 0 (manual) | 1 | 4 | 12 | 24
   notificationsEnabled: true,
-  captureLoginsEnabled: true,
   recentAlertWindowDays: 30,
   scholarOneCooldownMinutes: 10,
   dashboardGroupBy: 'journal', // 'journal' | 'stage'

@@ -1,5 +1,5 @@
 /**
- * Accept paper — Wiley Author Services (`authors.wiley.com`) connector.
+ * Paper Accept — Wiley Author Services (`authors.wiley.com`) connector.
  * Covers Advanced Science, Advanced Functional Materials, Laser & Photonics Reviews, etc.
  */
 

@@ -1,5 +1,5 @@
 /**
- * Accept paper — Tab 2: AI Venue Recommender.
+ * Paper Accept — Tab 2: AI Venue Recommender.
  * Uses the user's configured LLM API to recommend target journals/conferences,
  * verifies metadata via OpenAlex/Crossref & curated directory, and links directly
  * to official Author Guidelines + Submission Portals.
@@ -139,6 +139,10 @@ export function renderAdvisorTab(stage, ctx) {
             placeholder="${isZh ? '例如：已投过 IEEE TPAMI 被拒，希望推荐审稿不超过 3 个月的期刊' : 'e.g. Already rejected by TPAMI; prefer review under 3 months'}">
         </div>
 
+        <p class="span-2" style="color:var(--text-secondary);margin:0;font-size:13px;">
+          ${isZh ? '点击推荐后，题目、摘要和选刊偏好会发送至你设置的 AI 服务。请先确认你有权分享这些内容。'
+            : 'Running a recommendation sends your title, abstract and preferences to your configured AI provider. Only share material you have permission to send.'}
+        </p>
         <div class="span-2 actions-row" style="justify-content:flex-end;">
           <button type="submit" class="btn btn-ai" id="adv-submit-btn" ${isRunning || !activeLlm ? 'disabled' : ''}>
             ${isRunning ? `⏳ ${escapeHtml(t('recommending'))}` : `✨ ${escapeHtml(t('runRecommendBtn'))}`}
@@ -222,7 +226,7 @@ export function renderAdvisorTab(stage, ctx) {
   stage.querySelector('#adv-export-report')?.addEventListener('click', () => {
     if (!currentRecord) return;
     const md = renderRecommendationsMarkdown(currentRecord, lang);
-    downloadTextFile(`accept-paper-ai-venues-${new Date().toISOString().slice(0, 10)}.md`, md, 'text/markdown;charset=utf-8');
+    downloadTextFile(`paper-accept-ai-venues-${new Date().toISOString().slice(0, 10)}.md`, md, 'text/markdown;charset=utf-8');
     showToast(isZh ? '已导出推荐报告' : 'Exported recommendation report');
   });
 

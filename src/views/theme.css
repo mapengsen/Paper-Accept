@@ -1,5 +1,5 @@
 /**
- * Accept paper — Original Academic Editorial Studio Design System.
+ * Paper Accept — Original Academic Editorial Studio Design System.
  */
 
 :root {
@@ -240,6 +240,30 @@ h1, h2, h3, h4 {
   flex-wrap: wrap;
 }
 
+.journal-list {
+  display: grid;
+  gap: 8px;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.journal-account:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.journal-actions {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  min-width: min(42%, 310px);
+}
+
 /* ==================== Buttons & Inputs ==================== */
 
 .btn {
@@ -453,8 +477,8 @@ h1, h2, h3, h4 {
   white-space: nowrap;
 }
 
-.stage-submitted { background: #e0f2fe; color: #0369a1; }
-.stage-editorial { background: #eef2ff; color: #4338ca; }
+.stage-submitted, .stage-preprint { background: #e0f2fe; color: #0369a1; }
+.stage-editorial, .stage-consideration { background: #eef2ff; color: #4338ca; }
 .stage-review { background: #cffafe; color: #0e7490; }
 .stage-decision { background: #f3e8ff; color: #7e22ce; }
 .stage-revision { background: #fef3c7; color: #b45309; }
@@ -463,8 +487,8 @@ h1, h2, h3, h4 {
 .stage-withdrawn { background: #f1f5f9; color: #475569; }
 .stage-unknown { background: #f1f5f9; color: #475569; }
 
-:root[data-theme="dark"] .stage-submitted { background: rgba(14, 165, 233, 0.2); color: #7dd3fc; }
-:root[data-theme="dark"] .stage-editorial { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
+:root[data-theme="dark"] .stage-submitted, :root[data-theme="dark"] .stage-preprint { background: rgba(14, 165, 233, 0.2); color: #7dd3fc; }
+:root[data-theme="dark"] .stage-editorial, :root[data-theme="dark"] .stage-consideration { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
 :root[data-theme="dark"] .stage-review { background: rgba(6, 182, 212, 0.2); color: #67e8f9; }
 :root[data-theme="dark"] .stage-decision { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; }
 :root[data-theme="dark"] .stage-revision { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
@@ -558,6 +582,12 @@ h1, h2, h3, h4 {
 }
 
 .paper-title {
+  font: inherit;
+  text-align: start;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
   font-weight: 600;
   font-size: 14.5px;
   cursor: pointer;

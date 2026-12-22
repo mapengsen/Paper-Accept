@@ -1,5 +1,5 @@
 /**
- * Accept paper — Direct Author Guidelines & Submission Portal Resolver.
+ * Paper Accept — Direct Author Guidelines & Submission Portal Resolver.
  *
  * 3-Layer resolution pipeline:
  *  1) Instant verified match against curated academic directory (`venue-directory.js`)

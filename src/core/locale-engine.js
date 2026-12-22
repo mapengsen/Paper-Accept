@@ -1,10 +1,10 @@
 /**
- * Accept paper — Runtime bilingual (zh-CN / en) localization dictionary.
+ * Paper Accept — Runtime bilingual (zh-CN / en) localization dictionary.
  */
 
 const MESSAGES = {
   'zh-CN': {
-    appTitle: 'Accept paper',
+    appTitle: 'Paper Accept',
     appSubtitle: '多平台稿件追踪 · AI 智能选刊 · 投稿要求直达',
     navDashboard: '稿件追踪',
     navAdvisor: 'AI 选刊推荐',
@@ -13,7 +13,9 @@ const MESSAGES = {
     navSettings: '设置与 API',
 
     stage_submitted: '已投稿',
+    stage_preprint: '预印本已公开',
     stage_editorial: '编辑处理',
+    stage_consideration: '审理中',
     stage_review: '审稿中',
     stage_decision: '待决定',
     stage_revision: '需修改',
@@ -104,7 +106,7 @@ const MESSAGES = {
 
     portalsTitle: '投稿平台与账号连接',
     portalsSubtitle: '所有账号密码采用本机 WebCrypto AES-GCM 加密保存，仅发往所属平台白名单登录域名，全程只读查询。',
-    directTrackTitle: '免登录直连追踪（Elsevier / APS / IOP）',
+    directTrackTitle: '单稿追踪与已保存的链接',
     accountPortalsTitle: '自动登录 / 会话同步平台',
     customSitesTitle: '通用识别已添加网站（Editorial Manager / OJS / eJournalPress 等）',
     saveAndVerify: '保存并验证',
@@ -122,12 +124,12 @@ const MESSAGES = {
     wipeAllBtn: '清除全部本地数据',
     logsSectionTitle: '同步与运行日志',
 
-    notifNewTitle: 'Accept paper · 发现新投稿',
-    notifChangedTitle: 'Accept paper · 稿件状态更新',
-    notifChallengeTitle: 'Accept paper · 需要人工验证',
+    notifNewTitle: 'Paper Accept · 发现新投稿',
+    notifChangedTitle: 'Paper Accept · 稿件状态更新',
+    notifChallengeTitle: 'Paper Accept · 需要人工验证',
   },
   en: {
-    appTitle: 'Accept paper',
+    appTitle: 'Paper Accept',
     appSubtitle: 'Manuscript Status Tracker · AI Venue Advisor · Direct Author Guidelines',
     navDashboard: 'Manuscripts',
     navAdvisor: 'AI Venue Advisor',
@@ -136,7 +138,9 @@ const MESSAGES = {
     navSettings: 'Settings & API',
 
     stage_submitted: 'Submitted',
+    stage_preprint: 'Preprint posted',
     stage_editorial: 'With Editor',
+    stage_consideration: 'Under Consideration',
     stage_review: 'Under Review',
     stage_decision: 'Decision Pending',
     stage_revision: 'Revision Needed',
@@ -227,7 +231,7 @@ const MESSAGES = {
 
     portalsTitle: 'Submission Portals & Accounts',
     portalsSubtitle: 'Credentials are encrypted locally with WebCrypto AES-GCM, strictly allowlisted to each publisher login origin, and used read-only.',
-    directTrackTitle: 'No-Login Direct Trackers (Elsevier / APS / IOP)',
+    directTrackTitle: 'Direct trackers and saved links',
     accountPortalsTitle: 'Auto-Login & Session Portals',
     customSitesTitle: 'Universal Detector Websites (Editorial Manager / OJS / eJournalPress)',
     saveAndVerify: 'Save & Verify',
@@ -245,9 +249,9 @@ const MESSAGES = {
     wipeAllBtn: 'Wipe All Local Data',
     logsSectionTitle: 'Sync & Runtime Logs',
 
-    notifNewTitle: 'Accept paper — New Manuscript Found',
-    notifChangedTitle: 'Accept paper — Status Changed',
-    notifChallengeTitle: 'Accept paper — Verification Needed',
+    notifNewTitle: 'Paper Accept — New Manuscript Found',
+    notifChangedTitle: 'Paper Accept — Status Changed',
+    notifChallengeTitle: 'Paper Accept — Verification Needed',
   },
 };
 

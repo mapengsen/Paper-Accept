@@ -1,10 +1,12 @@
 /**
- * Accept paper — Toolbar Quickpanel popup controller.
+ * Paper Accept — Toolbar Quickpanel popup controller.
  */
 
 import { createTranslator, formatRelativeTime } from '../core/locale-engine.js';
 import { TERMINAL_STAGES } from '../core/schema.js';
+import { parsePreprint, PREPRINT_SITES } from '../connectors/preprints.js';
 import { daysElapsedSince } from '../core/stage-classifier.js';
+import { needsScholarOneJournal, SCHOLARONE_SITE_REQUIRED } from '../core/scholarone-url.js';
 import {
   applyTheme,
   ensureOriginPermission,
@@ -28,6 +30,9 @@ async function scanCurrentBrowserTab() {
   if (!tab?.id || !tab.url || !/^https?:\/\//i.test(tab.url)) {
     return { tab: null, manuscripts: [], elsevierUuid: null };
   }
+
+  const preprint = parsePreprint(tab.url);
+  if (preprint) return { preprint, manuscripts: [] };
 
   // Try asking already-injected inspector first
   try {
@@ -56,6 +61,23 @@ function renderScanBox() {
   if (!box) return;
   const { t } = i18n;
 
+  if (activeTabScan?.preprint) {
+    const tracker = activeTabScan.preprint;
+    const isZh = i18n.lang.startsWith('zh');
+    box.innerHTML = `<strong>${PREPRINT_SITES[tracker.kind].name}</strong>
+      <div class="mono" style="margin:6px 0;">${escapeHtml(tracker.token)}</div>
+      <button type="button" class="btn btn-primary btn-sm">${isZh ? '追踪最新版本' : 'Track latest version'}</button>`;
+    box.querySelector('button').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      const resp = await sendHubMessage({ type: 'AP_SAVE_DIRECT_TRACKER', tracker });
+      if (resp?.syncResult?.ok) openWorkspaceTab();
+      else {
+        e.target.disabled = false;
+        showToast(resp?.syncResult?.error || resp?.error || 'Failed', 'error');
+      }
+    });
+    return;
+  }
   if (activeTabScan?.elsevierUuid) {
     box.innerHTML = `
       <div style="font-size:12.5px;font-weight:600;">Elsevier Track Your Submission</div>
@@ -96,17 +118,32 @@ function renderScanBox() {
       <button type="button" class="btn btn-primary btn-sm" id="qp-track-detected">${escapeHtml(t('popupTrackFound', { count: found.length }))}</button>
     `;
     box.querySelector('#qp-track-detected')?.addEventListener('click', async () => {
-      const granted = await ensureOriginPermission(activeTabScan.url);
-      await sendHubMessage({
-        type: 'AP_SAVE_CUSTOM_WATCH',
-        watch: {
-          title: activeTabScan.title || new URL(activeTabScan.url).hostname,
-          url: activeTabScan.url,
-          portalHint: activeTabScan.portalId || 'web',
-          hasHostPermission: granted,
-        },
-        initialManuscripts: found,
-      });
+      if (needsScholarOneJournal(activeTabScan.url, activeTabScan.portalId)) {
+        showToast(i18n.lang.startsWith('zh') ? SCHOLARONE_SITE_REQUIRED : 'Open the journal-specific ScholarOne Author Center.', 'error');
+        return;
+      }
+      // Use a journal account instead of watching a temporary dashboard URL.
+      if (['springer_snapp', 'nature_mts', 'scholarone', 'arxiv', 'biorxiv'].includes(activeTabScan.portalId)) {
+        await sendHubMessage({
+          type: 'AP_CAPTURE_PAGE_MANUSCRIPTS',
+          portalId: activeTabScan.portalId,
+          pageUrl: activeTabScan.url,
+          manuscripts: found,
+          autoConnectPortal: true,
+        });
+      } else {
+        const granted = await ensureOriginPermission(activeTabScan.url);
+        await sendHubMessage({
+          type: 'AP_SAVE_CUSTOM_WATCH',
+          watch: {
+            title: activeTabScan.title || new URL(activeTabScan.url).hostname,
+            url: activeTabScan.url,
+            portalHint: activeTabScan.portalId || 'web',
+            hasHostPermission: granted,
+          },
+          initialManuscripts: found,
+        });
+      }
       showToast(i18n.lang.startsWith('zh') ? `已开始追踪 ${found.length} 篇稿件！` : `Tracking ${found.length} manuscript(s)!`);
       await loadStateAndRender();
     });
@@ -162,7 +199,7 @@ function renderPaperList() {
           <span class="chip">${items.length}</span>
         </div>
         ${items.map((m) => {
-          const days = daysElapsedSince(m.statusDate || m.lastChangedAt);
+          const days = daysElapsedSince(m.portalId === 'nature_mts' ? m.statusDate : m.statusDate || m.lastChangedAt);
           return `
             <div class="paper-row" style="padding:9px 12px;cursor:pointer;" data-paper-id="${escapeHtml(m.id)}">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">

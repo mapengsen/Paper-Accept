@@ -1,5 +1,5 @@
 /**
- * Accept paper — Shared HTML parsing, entity decoding, table extraction,
+ * Paper Accept — Shared HTML parsing, entity decoding, table extraction,
  * and normalized manuscript record utilities (zero external dependencies).
  */
 

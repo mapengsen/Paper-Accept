@@ -1,5 +1,5 @@
 /**
- * Accept paper — Editorial Manager (`*.editorialmanager.com`) connector.
+ * Paper Accept — Editorial Manager (`*.editorialmanager.com`) connector.
  * Supports Springer, Elsevier, PLOS, Cell Press, and other journals hosted on EM.
  */
 

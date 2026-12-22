@@ -1,5 +1,5 @@
 /**
- * Accept paper — Editorial status classifier and date normalizer.
+ * Paper Accept — Editorial status classifier and date normalizer.
  * Maps heterogeneous publisher status labels into a single canonical stage.
  */
 
@@ -101,9 +101,13 @@ const STAGE_RULES = [
       /\bwith\s+referees?\b/i,
       /\bsent\s+to\s+reviewers?\b/i,
       /\bexternal\s+review\b/i,
-      /\bunder\s+consideration\b/i,
       /外审|审稿中|评审中|专家审稿|邀请审稿/,
     ],
+  },
+  // The MTS wording alone doesn't identify a peer-review milestone.
+  {
+    stage: EDITORIAL_STAGES.CONSIDERATION,
+    patterns: [/\bunder\s+consideration\b/i],
   },
   // Editorial screening / with editor / technical check
   {
@@ -117,7 +121,6 @@ const STAGE_RULES = [
       /\binitial\s+(?:assessment|check|screening|validation)\b/i,
       /\beditorial\s+(?:assessment|screening|check|office)\b/i,
       /\bunder\s+editorial\s+(?:consideration|review|assessment)\b/i,
-      /\bmanuscript\s+under\s+consideration\b/i,
       /\bin\s+screening\b/i,
       /\bpre-?check\b/i,
       /编辑处理|初审|形式审查|技术审查|分配编辑|编辑评估/,
@@ -238,12 +241,16 @@ export function normalizeDateIso(input) {
     return toIsoDate(Number(m[1]), Number(m[2]), Number(m[3]));
   }
 
-  // DD-Mon-YYYY or DD Mon YYYY (ScholarOne / Editorial Manager)
-  m = text.match(/^(\d{1,2})[\s-]+([A-Za-z]{3,9})[\s,-]+(\d{4})\b/);
+  // DD-Mon-YYYY, DD Mon YYYY and Nature MTS ordinals such as "3rd Dec 26".
+  m = text.match(/^(\d{1,2})(?:\s*(?:st|nd|rd|th))?[\s-]+([A-Za-z]{3,9})[\s,-]+(\d{4}|\d{2})\b/i);
   if (m) {
     const mon = MONTH_MAP[m[2].toLowerCase()];
     if (mon !== undefined) {
-      return toIsoDate(Number(m[3]), mon + 1, Number(m[1]));
+      let year = Number(m[3]);
+      if (m[3].length === 2) year += year >= 90 ? 1900 : 2000;
+      const day = Number(m[1]);
+      if (day > new Date(Date.UTC(year, mon + 1, 0)).getUTCDate()) return null;
+      return toIsoDate(year, mon + 1, day);
     }
   }
 

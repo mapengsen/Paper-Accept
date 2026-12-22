@@ -1,5 +1,5 @@
 /**
- * Accept paper — MDPI SuSy (`susy.mdpi.com`) connector.
+ * Paper Accept — MDPI SuSy (`susy.mdpi.com`) connector.
  * Covers all MDPI journals (Sensors, Remote Sensing, Applied Sciences, IJMS, etc.),
  * including both primary and co-authored manuscripts.
  */

@@ -1,5 +1,5 @@
 /**
- * Accept paper — Local state repository for manuscripts, timelines, accounts,
+ * Paper Accept — Local state repository for manuscripts, timelines, accounts,
  * custom watches, AI recommendations, target venue wishlist, and settings.
  */
 
@@ -18,6 +18,12 @@ import {
   normalizeDateIso,
   parseReviewCounters,
 } from './stage-classifier.js';
+import {
+  isSnappFallbackJournal,
+  normalizeSnappObservations,
+  snappUuid,
+  splitLegacySnappRecords,
+} from './snapp-record.js';
 
 export function createChromeStorageDriver() {
   if (typeof chrome !== 'undefined' && chrome.storage?.local) {
@@ -66,6 +72,10 @@ export function createChromeStorageDriver() {
  * or across paired systems (e.g., ScholarOne & IEEE Author Portal).
  */
 export function buildManuscriptKey(record) {
+  if (record.portalId === 'springer_snapp') {
+    const uuid = snappUuid(record);
+    if (uuid) return 'snapp::' + uuid;
+  }
   const manuscriptCode = String(record.manuscriptId || '')
     .trim()
     .toUpperCase()
@@ -105,7 +115,21 @@ export class PaperRepository {
   async getManuscripts() {
     const res = await this.driver.get(STORAGE_KEYS.MANUSCRIPTS);
     const list = res[STORAGE_KEYS.MANUSCRIPTS];
-    return Array.isArray(list) ? list : [];
+    if (!Array.isArray(list)) return [];
+    const { kept, artifacts } = splitLegacySnappRecords(list);
+    if (artifacts.length) {
+      // Quarantine known false positives on first read (including old backups).
+      // Keep the original rows locally, separate from tracked papers and alerts.
+      const key = STORAGE_KEYS.SNAPP_LEGACY_ARTIFACTS;
+      const saved = await this.driver.get([key, STORAGE_KEYS.UNREAD_CHANGES]);
+      const ids = new Set(artifacts.map((row) => row.id));
+      await this.driver.set({
+        [key]: [...(saved[key] || []), ...artifacts],
+        [STORAGE_KEYS.MANUSCRIPTS]: kept,
+        [STORAGE_KEYS.UNREAD_CHANGES]: (saved[STORAGE_KEYS.UNREAD_CHANGES] || []).filter((ev) => !ids.has(ev.manuscriptKey)),
+      });
+    }
+    return kept;
   }
 
   async saveManuscripts(list) {
@@ -128,10 +152,15 @@ export class PaperRepository {
     const isInitialPortalSync = options.isInitialSync ?? !syncState.portals?.[portalId]?.hasCompletedOnce;
 
     const existingList = await this.getManuscripts();
+    const snapp = portalId === 'springer_snapp';
+    const mts = portalId === 'nature_mts';
+    const preprint = portalId === 'arxiv' || portalId === 'biorxiv';
+    const observations = snapp ? normalizeSnappObservations(incomingRecords || []) : incomingRecords || [];
     const byKey = new Map();
     const byCode = new Map();
     for (const item of existingList) {
-      byKey.set(item.dedupKey, item);
+      // Previously stored SNAPP keys included the (occasionally missing) journal.
+      byKey.set(item.portalId === 'springer_snapp' ? buildManuscriptKey(item) : item.dedupKey, item);
       if (item.manuscriptId) {
         byCode.set(item.manuscriptId.trim().toUpperCase(), item);
       }
@@ -139,11 +168,11 @@ export class PaperRepository {
 
     const changeEvents = [];
 
-    for (const raw of incomingRecords || []) {
+    for (const raw of observations) {
       const normalizedStatus = String(raw.rawStatus || raw.status || '').trim();
       const stage = raw.stage || classifyEditorialStage(normalizedStatus, raw.subStatus);
       const submittedIso = normalizeDateIso(raw.submittedDate);
-      const updatedIso = normalizeDateIso(raw.statusDate) || new Date(now).toISOString().slice(0, 10);
+      const updatedIso = normalizeDateIso(raw.statusDate) || (mts ? null : new Date(now).toISOString().slice(0, 10));
       const counters = raw.reviewCounters || parseReviewCounters(`${normalizedStatus} ${raw.subStatus || ''}`);
       const dedupKey = buildManuscriptKey({ ...raw, portalId });
       const normalizedCode = String(raw.manuscriptId || '').trim().toUpperCase();
@@ -162,18 +191,37 @@ export class PaperRepository {
       }
 
       if (match) {
+        // An author's dashboard may list an article without version details.
+        // Do not replace a verified public history with a generic "Posted".
+        if (preprint && match.revisionRound > raw.revisionRound) continue;
+        if (snapp) {
+          match.dedupKey = dedupKey;
+          if (match.journal && isSnappFallbackJournal(raw.journal)) raw.journal = match.journal;
+        }
+        if ((snapp || mts || preprint) && raw.portalHistory?.length) match.portalHistory = raw.portalHistory;
+        // Reclassifying an unchanged MTS label is a correction, not a new event.
+        if (mts && normalizedStatus === match.rawStatus && stage === EDITORIAL_STAGES.CONSIDERATION) {
+          match.stage = stage;
+        }
+        if (mts && raw.portalHistory?.length && match.history?.length) {
+          match.history = match.history.filter((ev) => ev.rawStatus !== 'Live Manuscripts').map((ev) =>
+            ev.rawStatus === normalizedStatus ? { ...ev, stage } : ev);
+        }
         const prevStatus = match.rawStatus;
         const prevStage = match.stage;
         const statusChanged = normalizedStatus && normalizedStatus !== prevStatus;
         const stageChanged = stage !== EDITORIAL_STAGES.UNKNOWN && stage !== prevStage;
         const counterChanged = JSON.stringify(counters || null) !== JSON.stringify(match.reviewCounters || null);
 
-        match.title = raw.title?.trim() || match.title;
+        if (mts && Number.isInteger(raw.mtsDays)) match.mtsDays = raw.mtsDays;
+        if (!mts || raw.title !== raw.manuscriptId) match.title = raw.title?.trim() || match.title;
         match.journal = raw.journal?.trim() || match.journal;
         match.publisher = raw.publisher?.trim() || match.publisher;
         match.manuscriptId = raw.manuscriptId?.trim() || match.manuscriptId;
         match.submittedDate = submittedIso || match.submittedDate;
-        match.statusDate = updatedIso || match.statusDate;
+        if ((!snapp && !mts && !preprint) || (!raw.statusIsFallback && (raw.statusDate || statusChanged || stageChanged))) {
+          match.statusDate = updatedIso;
+        }
         match.detailUrl = raw.detailUrl || match.detailUrl;
         match.portalUrl = raw.portalUrl || match.portalUrl;
         match.authors = raw.authors || match.authors;
@@ -183,11 +231,17 @@ export class PaperRepository {
         match.lastSeenAt = now;
         match.sources = Array.from(new Set([...(match.sources || [match.portalId]), portalId]));
 
-        if (statusChanged || stageChanged || counterChanged) {
+        if (!((snapp || mts) && raw.statusIsFallback) && (statusChanged || stageChanged || counterChanged)) {
+          const fillingDetails = mts && prevStatus === 'Live Manuscripts';
+          if (mts && statusChanged && updatedIso && !raw.portalHistory?.length && match.portalHistory?.length) {
+            // A newer detail can arrive ahead of its Check Status table.
+            match.portalHistory = [...match.portalHistory, { date: updatedIso, rawStatus: normalizedStatus, stage }];
+          }
           match.rawStatus = normalizedStatus || match.rawStatus;
           match.stage = stage !== EDITORIAL_STAGES.UNKNOWN ? stage : match.stage;
           match.lastChangedAt = now;
           match.history = Array.isArray(match.history) ? match.history : [];
+          if (fillingDetails) match.history = match.history.filter((ev) => ev.rawStatus !== 'Live Manuscripts');
           match.history.push({
             at: now,
             date: updatedIso,
@@ -197,7 +251,7 @@ export class PaperRepository {
             portalId,
           });
 
-          if (!isInitialPortalSync) {
+          if (!isInitialPortalSync && !fillingDetails) {
             changeEvents.push({
               kind: 'status_changed',
               manuscriptKey: match.id,
@@ -239,6 +293,8 @@ export class PaperRepository {
           firstSeenAt: now,
           lastSeenAt: now,
           lastChangedAt: now,
+          ...(mts && Number.isInteger(raw.mtsDays) ? { mtsDays: raw.mtsDays } : {}),
+          ...((snapp || mts || preprint) && raw.portalHistory?.length ? { portalHistory: raw.portalHistory } : {}),
           history: [
             {
               at: now,
@@ -312,7 +368,7 @@ export class PaperRepository {
       lastSyncAt: now,
       hasCompletedOnce: true,
       lastError: null,
-      count: (incomingRecords || []).length,
+      count: observations.length,
     });
 
     return {
@@ -414,10 +470,8 @@ export class PaperRepository {
       : [];
   }
 
-  async upsertPortalAccount(account) {
-    const accounts = await this.getPortalAccounts();
-    const idx = accounts.findIndex((a) => a.id === account.id);
-    const normalized = {
+  normalizePortalAccount(account) {
+    return {
       id: account.id || makeId('acct'),
       portalId: account.portalId,
       label: account.label || account.portalId,
@@ -426,6 +480,7 @@ export class PaperRepository {
       authMode: account.authMode || 'session', // 'credentials' | 'session' | 'direct'
       hasSecret: Boolean(account.hasSecret),
       enabled: account.enabled !== false,
+      catalogPending: Boolean(account.catalogPending),
       credentialRejected: Boolean(account.credentialRejected),
       lastError: account.lastError || null,
       lastCheckedAt: account.lastCheckedAt || null,
@@ -433,6 +488,22 @@ export class PaperRepository {
       createdAt: account.createdAt || Date.now(),
       updatedAt: Date.now(),
     };
+  }
+
+  async addJournalSites(sites) {
+    if (!sites.length) return [];
+    const accounts = await this.getPortalAccounts();
+    const additions = sites.map(({ portalId, siteUrl, label }) => this.normalizePortalAccount({
+      portalId, siteUrl, label, authMode: 'session', catalogPending: true,
+    }));
+    await this.driver.set({ [STORAGE_KEYS.PORTAL_ACCOUNTS]: [...accounts, ...additions] });
+    return additions;
+  }
+
+  async upsertPortalAccount(account) {
+    const accounts = await this.getPortalAccounts();
+    const idx = accounts.findIndex((a) => a.id === account.id);
+    const normalized = this.normalizePortalAccount(account);
     if (idx >= 0) {
       accounts[idx] = { ...accounts[idx], ...normalized, updatedAt: Date.now() };
     } else {
@@ -461,14 +532,14 @@ export class PaperRepository {
     const list = await this.getDirectTrackers();
     const idx = list.findIndex((t) => t.id === tracker.id || (t.kind === tracker.kind && t.token === tracker.token));
     const item = {
-      id: tracker.id || makeId('trk'),
-      kind: tracker.kind, // 'elsevier' | 'aps' | 'iop'
+      id: list[idx]?.id || tracker.id || makeId('trk'),
+      kind: tracker.kind,
       token: String(tracker.token || '').trim(),
       authorLastName: String(tracker.authorLastName || '').trim(),
       label: String(tracker.label || '').trim(),
       sourceUrl: String(tracker.sourceUrl || '').trim(),
       enabled: tracker.enabled !== false,
-      createdAt: tracker.createdAt || Date.now(),
+      createdAt: list[idx]?.createdAt || tracker.createdAt || Date.now(),
       lastCheckedAt: tracker.lastCheckedAt || null,
       lastError: tracker.lastError || null,
     };

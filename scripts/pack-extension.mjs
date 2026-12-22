@@ -1,7 +1,7 @@
 /**
  * Builds:
- *  1) dist/Accept-paper-chrome/  — Clean unpacked folder ready for Chrome "Load unpacked"
- *  2) dist/accept-paper-v<version>.zip — Clean release archive
+ *  1) dist/Paper-Accept-chrome/  — Clean unpacked folder ready for Chrome "Load unpacked"
+ *  2) dist/paper-accept-v<version>.zip — Clean release archive
  *
  * Strictly includes only runtime extension assets and excludes tests, reference folders, and git metadata.
  */
@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 const distDir = path.join(ROOT, 'dist');
-const unpackedDir = path.join(distDir, 'Accept-paper-chrome');
-const outZip = path.join(distDir, `accept-paper-v${manifest.version}.zip`);
+const unpackedDir = path.join(distDir, 'Paper-Accept-chrome');
+const outZip = path.join(distDir, `paper-accept-v${manifest.version}.zip`);
 
 const INCLUDE_PATHS = [
   'manifest.json',

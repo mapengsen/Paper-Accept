@@ -1,5 +1,5 @@
 /**
- * Accept paper — IEEE Author Portal / Research Exchange connector
+ * Paper Accept — IEEE Author Portal / Research Exchange connector
  * (`ieee.submission.researchexchange.com`).
  */
 

@@ -1,5 +1,5 @@
 /**
- * Accept paper — Minimized browser window authentication runner.
+ * Paper Accept — Minimized browser window authentication runner.
  * Used when a publisher's session cookie expires or requires full browser login
  * (WAF/JS challenge/form auth). Respects the strict credential origin allowlist
  * and brings the window forward if a CAPTCHA or 2FA prompt is detected.

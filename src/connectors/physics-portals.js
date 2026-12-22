@@ -1,5 +1,5 @@
 /**
- * Accept paper — Physics & Engineering publisher connectors:
+ * Paper Accept — Physics & Engineering publisher connectors:
  *  - AIP Publishing (`*.peerx-press.org`, e.g., JAP, APL)
  *  - APS Physical Review (`authors.aps.org/Submissions/status/`, no-login POST lookup)
  *  - IOP Publishing (manuscript code lookup or ScholarOne session)

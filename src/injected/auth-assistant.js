@@ -1,8 +1,6 @@
 /**
- * Accept paper — Login assistant content script.
- * 1) Opt-in capture: observes successful login form submission on supported publisher
- *    sites so users don't have to retype credentials manually.
- * 2) Automated session renewal: fills username/password ONLY inside an extension-initiated
+ * Paper Accept — Login assistant content script.
+ * Automated session renewal: fills username/password ONLY inside an extension-initiated
  *    minimized auth window and flags CAPTCHA/2FA challenges for human completion.
  */
 
@@ -52,32 +50,6 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
-
-  // Passive capture on user-initiated login submit
-  document.addEventListener(
-    'submit',
-    (event) => {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement)) return;
-      const controls = findLoginControls(form);
-      if (!controls?.userInput || !controls?.passInput) return;
-
-      const username = controls.userInput.value.trim();
-      const password = controls.passInput.value;
-      if (!username || !password) return;
-
-      chrome.runtime
-        .sendMessage({
-          type: 'AP_CAPTURE_LOGIN_OBSERVED',
-          url: location.href,
-          siteUrl: `${location.origin}${location.pathname}`,
-          username,
-          password,
-        })
-        .catch(() => {});
-    },
-    true
-  );
 
   // Active autofill requested by background minimized-window session runner
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

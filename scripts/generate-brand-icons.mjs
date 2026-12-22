@@ -1,5 +1,5 @@
 /**
- * Brand PNG icon generator for Accept paper.
+ * Brand PNG icon generator for Paper Accept.
  * Renders crisp anti-aliased icons (16, 32, 48, 128) featuring a unified emerald
  * rounded tile with bold white two-line "Paper" / "Accept" typography.
  */

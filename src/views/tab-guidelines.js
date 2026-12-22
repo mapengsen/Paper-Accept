@@ -1,5 +1,5 @@
 /**
- * Accept paper — Tab 3: Submission Guidelines Finder & Target Venue Wishlist.
+ * Paper Accept — Tab 3: Submission Guidelines Finder & Target Venue Wishlist.
  * Searches curated verified journals/conferences AND live OpenAlex/Crossref global
  * databases to jump directly to official Guide for Authors & Submission URLs.
  */

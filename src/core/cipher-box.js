@@ -1,5 +1,5 @@
 /**
- * Accept paper — On-device WebCrypto AES-GCM vault for publisher credentials
+ * Paper Accept — On-device WebCrypto AES-GCM vault for publisher credentials
  * and LLM API keys.
  *
  * The master AES-GCM-256 key is generated as non-extractable and persisted
