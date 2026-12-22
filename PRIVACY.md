@@ -10,7 +10,7 @@ Paper Accept 帮助作者管理论文投稿和预印本。扩展在支持的投�
 
 ## 网络访问
 
-- 查询稿件时，浏览器会连接相应投稿系统或你授权的站点，使用现有登录会话、稿件编号、追踪链接或平台要求的作者信息。启用自动登录后，凭据仅用于对应平台登录。查询公开版本会向 arXiv 或 bioRxiv 发送论文编号。扩展不提交、修改或撤回稿件。
+- 查询稿件时，浏览器会连接相应投稿系统或你授权的站点，使用现有登录会话、稿件编号、追踪链接或平台要求的作者信息。启用自动登录后，凭据仅用于对应平台登录。arXiv 只从已登录的用户中心读取自己的文章。查询 bioRxiv 公开版本时会向其 API 发送论文编号。扩展不提交、修改或撤回稿件。
 - 使用期刊查询或核验时，可能向 OpenAlex、Crossref 或期刊网站发送期刊名称、ISSN 或查询词。调用 AI 功能时，输入的标题、摘要、偏好或指南文本及必要的认证信息会发往你配置的模型服务。请仅发送有权分享的内容，并查看该服务的隐私政策。跟踪稿件不需要 AI。
 - 访问这些服务会产生常规网络请求，对方可以接收 IP 地址等连接信息。Paper Accept 没有开发者运营的稿件存储、广告或分析服务器，不出售数据，不用于广告、信用评估或训练通用模型。数据的使用和传输仅限于提供用户选择的投稿管理功能，遵循 Chrome 应用商店的有限使用要求。
 
@@ -26,7 +26,7 @@ Paper Accept 1.1.0 helps authors manage manuscripts and preprints. It reads manu
 
 **Local records.** The extension stores titles, identifiers, venues, authors, available abstracts, dates, status and version history, notes, connected URLs and tracking tokens, usernames, preferences, sync logs, venue queries, recommendations and bookmarks in the current browser profile. Desktop notifications may display manuscript details. You can disable notifications and scheduled checks. Passwords you enter for automatic login and model API keys are encrypted locally using WebCrypto with key material managed in IndexedDB. Ordinary records, usernames and logs are not separately encrypted. Paper Accept does not collect password submissions from normal website sign-ins.
 
-**Network requests.** The browser contacts the submission services or sites you authorize using browser sessions, manuscript identifiers, tracking links and any required author details. Optional automatic login uses saved credentials only for the corresponding platform. Public version checks send article identifiers to arXiv or bioRxiv. The extension does not submit, modify or withdraw papers.
+**Network requests.** The browser contacts the submission services or sites you authorize using browser sessions, manuscript identifiers, tracking links and any required author details. Optional automatic login uses saved credentials only for the corresponding platform. arXiv tracking is limited to your own articles on the signed-in user dashboard. Public bioRxiv version checks send article identifiers to bioRxiv. The extension does not submit, modify or withdraw papers.
 
 Venue lookup and verification may send venue names, ISSNs or search terms to OpenAlex, Crossref or journal sites. Optional AI requests send the supplied title, abstract, preferences or guideline text and required authentication to the model endpoint you configure. Only share material you are authorized to send. Review the provider's privacy policy. Tracking works without AI.
 

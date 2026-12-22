@@ -106,7 +106,8 @@
     },
     {
       "matches": [
-        "https://arxiv.org/user*",
+        "https://arxiv.org/user",
+        "https://arxiv.org/user/",
         "https://submit.biorxiv.org/*",
         "https://*.manuscriptcentral.com/*",
         "https://ieee.submission.researchexchange.com/*",

@@ -4,7 +4,7 @@
     "description": "扩展名称"
   },
   "appDescription": {
-    "message": "追踪多平台论文投稿状态和 arXiv、bioRxiv 预印本版本，使用 AI 比较期刊和会议，查找官方投稿指南。",
+    "message": "追踪多平台论文投稿、自己的 arXiv 文章和 bioRxiv 预印本版本，使用 AI 比较期刊和会议，查找官方投稿指南。",
     "description": "扩展描述"
   },
   "toolbarTitle": {

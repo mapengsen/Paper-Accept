@@ -19,7 +19,7 @@ import {
 } from '../advisor/guidelines-resolver.js';
 import { extractElsevierUuid } from '../connectors/elsevier-hub.js';
 import { detectPortalFromUrl } from '../connectors/registry.js';
-import { authorPortal, parseAuthorTables, parsePreprint, PREPRINT_SITES } from '../connectors/preprints.js';
+import { authorPortal, isArxivUrl, parseAuthorTables, parseBioRxiv, PREPRINT_SITES } from '../connectors/preprints.js';
 import { accountSiteKey } from '../connectors/journal-sites.js';
 import { natureMtsLoginSite, natureMtsSite, parseMtsTables } from '../connectors/nature-mts.js';
 import { addAllJournalSites } from './journal-enrollment.js';
@@ -288,8 +288,8 @@ async function handleMessage(msg, sender) {
     case 'AP_SAVE_DIRECT_TRACKER': {
       let input = msg.tracker || {};
       if (input.kind === 'preprint' || PREPRINT_SITES[input.kind]) {
-        input = parsePreprint(input.token);
-        if (!input) return { ok: false, code: 'INVALID_PREPRINT', error: 'Invalid arXiv ID or bioRxiv DOI.' };
+        input = input.kind === 'arxiv' ? null : parseBioRxiv(input.token);
+        if (!input) return { ok: false, code: 'INVALID_PREPRINT', error: 'Enter a bioRxiv DOI or link. Use your arXiv account for your own articles.' };
       }
       const token = input.kind === 'elsevier'
         ? (extractElsevierUuid(input.token || input.sourceUrl) || input.token)
@@ -308,6 +308,7 @@ async function handleMessage(msg, sender) {
     }
 
     case 'AP_SAVE_CUSTOM_WATCH': {
+      if (isArxivUrl(msg.watch?.url)) return { ok: false, error: 'Use your arXiv author dashboard.' };
       if (needsScholarOneJournal(msg.watch?.url)) return { ok: false, error: SCHOLARONE_SITE_REQUIRED };
       const saved = await defaultRepository.upsertCustomWatch(msg.watch);
       let syncResult = null;
@@ -327,6 +328,7 @@ async function handleMessage(msg, sender) {
 
     case 'AP_CAPTURE_PAGE_MANUSCRIPTS': {
       const portalId = msg.portalId || 'web';
+      if (portalId === 'arxiv' && authorPortal(msg.pageUrl) !== 'arxiv') return { ok: false, ignored: true };
       if (needsScholarOneJournal(msg.pageUrl, portalId)) return { ok: true, ignored: true, count: 0 };
       const records = Array.isArray(msg.manuscripts) ? msg.manuscripts : [];
       if (!records.length) return { ok: true, count: 0 };

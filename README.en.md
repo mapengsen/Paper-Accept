@@ -6,8 +6,8 @@
 
 ## Preprints
 
-- In Portals & Accounts, paste a public arXiv or bioRxiv URL, arXiv ID or bioRxiv DOI. You can also use the toolbar on the paper page. A versioned link tracks the newest version and displays the public version history.
-- For your own submissions, sign in to [arXiv](https://arxiv.org/user/) and open Article Submissions or visit the [bioRxiv Author Area](https://submit.biorxiv.org/). The extension looks for submission tables with IDs, titles and statuses. Both portals are included in Add all journals. If needed, leave the list open and check again. Sign in again when the session expires. Add the public link separately if the public ID differs from the submission ID.
+- In Portals & Accounts, paste a public bioRxiv URL or DOI. You can also use the toolbar on the bioRxiv paper page. A versioned link tracks the newest version and displays the public version history.
+- For your own submissions, sign in to [arXiv](https://arxiv.org/user/) and open Article Submissions or Articles You Own. Only your own arXiv articles are tracked. For bioRxiv, visit the [bioRxiv Author Area](https://submit.biorxiv.org/). The extension looks for submission tables with IDs, titles and statuses. Both portals are included in Add all journals. If needed, leave the list open and check again. Sign in again when the session expires. On bioRxiv, add the public link separately if the public ID differs from the submission ID.
 
 ---
 

@@ -42,14 +42,14 @@ export function renderPortalsTab(stage, ctx) {
       <h2 style="font-size:16px;margin:0 0 10px;">${isZh ? '预印本追踪' : 'Preprint tracking'} · arXiv / bioRxiv</h2>
       <form id="form-direct-preprint" class="actions-row">
         <input class="input" name="token" required style="flex:1;min-width:240px;"
-          aria-label="arXiv ID / bioRxiv DOI / URL"
-          placeholder="${isZh ? '粘贴公开链接、arXiv 编号或 bioRxiv DOI' : 'Paste a public URL, arXiv ID or bioRxiv DOI'}">
+          aria-label="bioRxiv DOI / URL"
+          placeholder="${isZh ? '粘贴 bioRxiv 公开链接或 DOI' : 'Paste a public bioRxiv URL or DOI'}">
         <button type="submit" class="btn btn-primary">${isZh ? '追踪最新版本' : 'Track latest version'}</button>
       </form>
       <div class="actions-row" style="margin-top:12px;">
         <span style="font-size:13px;color:var(--text-secondary);">${isZh
-          ? '我的投稿 · 登录后打开投稿列表，插件会读取当前状态。'
-          : 'My submissions · Sign in and open your submission list to read its status.'}</span>
+          ? 'arXiv 仅追踪自己的文章。登录后打开投稿列表即可同步。'
+          : 'arXiv tracks only your articles. Sign in and open your submissions list.'}</span>
         ${Object.values(PREPRINT_SITES).map((s) => `
           <a class="btn btn-sm" href="${s.dashboard}" target="_blank" rel="noopener noreferrer">${s.name} · ${s.section} ↗</a>
         `).join('')}
@@ -400,7 +400,7 @@ export function renderPortalsTab(stage, ctx) {
         }
         await ctx.reload();
       } else if (resp?.code === 'INVALID_PREPRINT' && isZh) {
-        showToast('请填写 arXiv 或 bioRxiv 的公开链接、arXiv 编号或 bioRxiv DOI。', 'error');
+        showToast('请填写 bioRxiv 公开链接或 DOI。arXiv 仅支持登录作者中心追踪自己的文章。', 'error');
       } else {
         showToast(resp?.error || 'Failed', 'error');
       }

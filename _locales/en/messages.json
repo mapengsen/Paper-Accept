@@ -4,7 +4,7 @@
     "description": "Extension name"
   },
   "appDescription": {
-    "message": "Track journal submissions and preprint versions, compare venues with AI, and find author guidelines.",
+    "message": "Track journal submissions, your own arXiv articles and bioRxiv versions, compare venues with AI, and find author guidelines.",
     "description": "Extension description"
   },
   "toolbarTitle": {

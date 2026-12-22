@@ -276,6 +276,7 @@ export async function runAccountConnector(account, options = {}) {
 export async function runDirectTrackerConnector(tracker, options = {}) {
   switch (tracker.kind) {
     case 'arxiv':
+      throw new Error('arXiv is account-only. Open your author dashboard.');
     case 'biorxiv':
       return syncPublicPreprint(tracker, options);
     case 'elsevier':

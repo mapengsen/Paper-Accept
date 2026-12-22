@@ -5,6 +5,7 @@
  *  - TCCT CMS (`cms.amss.ac.cn`, CCC / CCDC)
  */
 
+import { isArxivUrl } from './preprints.js';
 import { fetchTextSafe, PortalTransportError, ERROR_CODES } from '../core/safe-fetch.js';
 import { cleanJournalTitle, scanHtmlForManuscripts } from './universal-detector.js';
 import { extractPageTitle } from './base-connector.js';
@@ -49,6 +50,7 @@ export async function syncCustomWebWatch(watch, options = {}) {
     throw new PortalTransportError(ERROR_CODES.PARSE_ERROR, 'Custom watch URL is missing.');
   }
 
+  if (isArxivUrl(watch.url)) throw new Error('Use your arXiv author dashboard.');
   const res = await fetchTextSafe(watch.url, {
     credentials: 'include',
     fetchImpl: options.fetchImpl,

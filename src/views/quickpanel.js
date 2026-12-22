@@ -4,7 +4,7 @@
 
 import { createTranslator, formatRelativeTime } from '../core/locale-engine.js';
 import { TERMINAL_STAGES } from '../core/schema.js';
-import { parsePreprint, PREPRINT_SITES } from '../connectors/preprints.js';
+import { authorPortal, isArxivUrl, parseBioRxiv, PREPRINT_SITES } from '../connectors/preprints.js';
 import { daysElapsedSince } from '../core/stage-classifier.js';
 import { needsScholarOneJournal, SCHOLARONE_SITE_REQUIRED } from '../core/scholarone-url.js';
 import {
@@ -31,7 +31,10 @@ async function scanCurrentBrowserTab() {
     return { tab: null, manuscripts: [], elsevierUuid: null };
   }
 
-  const preprint = parsePreprint(tab.url);
+  if (isArxivUrl(tab.url) && authorPortal(tab.url) !== 'arxiv') {
+    return { arxivPublic: true, manuscripts: [] };
+  }
+  const preprint = parseBioRxiv(tab.url);
   if (preprint) return { preprint, manuscripts: [] };
 
   // Try asking already-injected inspector first
@@ -61,6 +64,11 @@ function renderScanBox() {
   if (!box) return;
   const { t } = i18n;
 
+  if (activeTabScan?.arxivPublic) {
+    box.innerHTML = '<a class="btn btn-sm" href="https://arxiv.org/user/" target="_blank" rel="noopener noreferrer">' +
+      (i18n.lang.startsWith('zh') ? '仅追踪我的 arXiv 文章 ↗' : 'Open my arXiv articles ↗') + '</a>';
+    return;
+  }
   if (activeTabScan?.preprint) {
     const tracker = activeTabScan.preprint;
     const isZh = i18n.lang.startsWith('zh');

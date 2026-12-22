@@ -7,10 +7,15 @@ export const PREPRINT_SITES = Object.freeze({
   biorxiv: { name: 'bioRxiv', dashboard: 'https://submit.biorxiv.org/', section: 'Author Area' },
 });
 
+export function isArxivUrl(value) {
+  try { return /(^|\.)arxiv\.org$/i.test(new URL(value).hostname); }
+  catch { return false; }
+}
+
 export function authorPortal(url) {
   try {
     const u = new URL(url);
-    if (u.origin === 'https://arxiv.org' && /^\/user(?:\/|$)/.test(u.pathname)) return 'arxiv';
+    if (u.origin === 'https://arxiv.org' && /^\/user\/?$/.test(u.pathname)) return 'arxiv';
     if (u.origin === 'https://submit.biorxiv.org') return 'biorxiv';
   } catch { /* Not an author dashboard. */ }
   return null;
@@ -18,47 +23,29 @@ export function authorPortal(url) {
 
 // Never fetch the pasted URL. Remove version pins, query strings and fragments
 // and reconstruct requests exclusively on the official hosts.
-export function parsePreprint(input) {
+export function parseBioRxiv(input) {
   let id = String(input || '').trim();
-  let kind;
   if (/^https?:\/\//i.test(id)) {
     let url;
     try { url = new URL(id); } catch { return null; }
     if (url.port || url.username || url.password) return null;
     id = url.pathname.slice(1).replace(/\/$/, '');
-    if (/^(?:www\.|export\.)?arxiv\.org$/.test(url.hostname) && /^(?:abs|html|pdf)\//.test(id)) {
-      kind = 'arxiv';
-      id = id.slice(id.indexOf('/') + 1);
-    } else if (/^(?:www\.)?biorxiv\.org$/.test(url.hostname) && id.startsWith('content/')) {
-      kind = 'biorxiv';
+    if (/^(?:www\.)?biorxiv\.org$/.test(url.hostname) && id.startsWith('content/')) {
       id = id.slice(8);
     } else if (!/^(?:dx\.)?doi\.org$/.test(url.hostname)) return null;
   }
-  id = id.replace(/^doi:\s*/i, '').replace(/^10\.48550\/arxiv\./i, 'arXiv:')
-    .replace(/\.(?:full(?:\.pdf)?|abstract|pdf)$/i, '').replace(/v[1-9]\d*$/i, '');
-  const arxiv = id.match(/^(?:arxiv:\s*)?(\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}|[a-z][a-z.-]*\/\d{7})$/i);
-  if (kind !== 'biorxiv' && arxiv) {
-    const token = arxiv[1].toLowerCase();
-    return { kind: 'arxiv', token, sourceUrl: 'https://arxiv.org/abs/' + token };
-  }
-  if (kind !== 'arxiv' && /^10\.(?:1101|64898)\/(?:\d{4}\.\d\d\.\d\d\.)?\d{4,10}$/.test(id)) {
-    return { kind: 'biorxiv', token: id, sourceUrl: 'https://www.biorxiv.org/content/' + id };
-  }
-  return null;
+  id = id.replace(/^doi:\s*/i, '').replace(/\.(?:full(?:\.pdf)?|abstract|pdf)$/i, '').replace(/v[1-9]\d*$/i, '');
+  if (!/^10\.(?:1101|64898)\/(?:\d{4}\.\d\d\.\d\d\.)?\d{4,10}$/.test(id)) return null;
+  return { kind: 'biorxiv', token: id, sourceUrl: 'https://www.biorxiv.org/content/' + id };
 }
 
-function arxivVersions(html, token) {
-  const meta = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag);
-  const get = (field) => {
-    const tag = meta.find((s) => s.includes('"' + field + '"') || s.includes("'" + field + "'"));
-    return decodeHtmlEntities(tag?.match(/\bcontent\s*=\s*(["'])(.*?)\1/is)?.[2]);
-  };
-  const id = get('citation_arxiv_id');
-  if (id && parsePreprint(id)?.token !== token) return [];
-  const title = get('citation_title') || stripHtmlTags(html.match(/<h1[^>]*class="title[^"]*"[^>]*>(.*?)<\/h1>/is)?.[1]).replace(/^Title:\s*/i, '');
-  const history = stripHtmlTags(html.match(/<div[^>]*class=["']submission-history["'][^>]*>([\s\S]*?)<\/div>/i)?.[1]);
-  return [...history.matchAll(/\[v(\d+)\]\s*(?:[a-z]{3},\s*)?(\d{1,2} [a-z]{3} \d{4})/gi)]
-    .map(([, n, date]) => ({ title, version: Number(n), date: normalizeDateIso(date) }));
+// Called only for IDs found in the signed-in arXiv user's own tables.
+// The public abstract URL is a display link, never a polling target.
+function ownedArxivArticle(id) {
+  const match = id.match(/^(?:arxiv:\s*)?(\d{2}(?:0[1-9]|1[0-2])\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(v[1-9]\d*)?$/i);
+  if (!match) return null;
+  const token = match[1].toLowerCase();
+  return { token, sourceUrl: 'https://arxiv.org/abs/' + token, version: match[2] };
 }
 
 function biorxivVersions(text, token) {
@@ -70,14 +57,14 @@ function biorxivVersions(text, token) {
 }
 
 export async function syncPublicPreprint(tracker, { fetchImpl } = {}) {
-  const target = parsePreprint(tracker.token);
-  if (!target || target.kind !== tracker.kind) throw new Error('Invalid arXiv ID or bioRxiv DOI.');
+  const target = parseBioRxiv(tracker.token);
+  if (!target || target.kind !== tracker.kind) throw new Error('Only bioRxiv accepts public links. Use your arXiv dashboard for your own articles.');
   const { kind, token, sourceUrl } = target;
-  const url = kind === 'arxiv' ? sourceUrl : 'https://api.biorxiv.org/details/biorxiv/' + token;
+  const url = 'https://api.biorxiv.org/details/biorxiv/' + token;
   const { text, ok, status } = await fetchTextSafe(url, { fetchImpl, credentials: 'omit', redirect: 'error', cache: 'no-store' });
   const name = PREPRINT_SITES[kind].name;
   if (!ok) throw new Error(name + ' HTTP ' + status);
-  const versions = (kind === 'arxiv' ? arxivVersions(text, token) : biorxivVersions(text, token))
+  const versions = biorxivVersions(text, token)
     .filter((v) => Number.isInteger(v.version) && v.version > 0 && v.date)
     .sort((a, b) => a.version - b.version);
   const latest = versions.at(-1);
@@ -113,13 +100,13 @@ export function parseAuthorTables(kind, tables) {
       const title = get(titleField);
       const status = get(statusField);
       if (!title || !/\d/.test(id) || id.length > 90 || title.length > 1000 || status.length > 120) continue;
-      const published = parsePreprint(id);
-      const article = published?.kind === kind ? published : null;
+      const article = kind === 'arxiv' ? ownedArxivArticle(id) : parseBioRxiv(id);
+      if (kind === 'arxiv' && !article && !/^(?:submit\/|submission\s*#?\s*)?\d+$/i.test(id)) continue;
       if (!status && !article) continue;
       const manuscriptId = article?.token || id;
       result.set(manuscriptId, buildObservedRecord({
         portalId: kind, journal: site.name, portalLabel: site.name, manuscriptId, title,
-        rawStatus: status || 'Posted', stage: article ? 'preprint' : 'submitted',
+        rawStatus: status || (article?.version ? 'arXiv ' + article.version : 'Posted'), stage: article ? 'preprint' : 'submitted',
         submittedDate: get(/^(?:date submitted|submitted(?: on)?|submission date|date received)$/),
         statusDate: get(/^(?:last updated|status date|updated|last modified|date posted)$/),
         detailUrl: article?.sourceUrl || site.dashboard, portalUrl: site.dashboard,

@@ -591,7 +591,7 @@
   }
 
   function inferPortalId(host) {
-    if (host === 'arxiv.org' && /^\/user(?:\/|$)/.test(location.pathname)) return 'arxiv';
+    if (host === 'arxiv.org' && /^\/user\/?$/.test(location.pathname)) return 'arxiv';
     if (host === 'submit.biorxiv.org') return 'biorxiv';
     if (host.endsWith('manuscriptcentral.com')) return 'scholarone';
     if (host.includes('researchexchange.com')) return 'ieee_rex';
